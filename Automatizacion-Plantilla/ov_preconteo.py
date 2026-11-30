@@ -14,7 +14,8 @@ Pre-conteo: stock del sistema de cada técnico con un conteo PERIÓDICO pendient
      (items_catalogo.json, sacado de los conteos ya hechos) y el jefe de equipo de cada técnico.
   6. Resumen a Gustavo.
 
-Conteos no planificados: cargar_lista(mats, je=...) hace lo mismo con una lista de matrículas (la pega en la
+Conteos no planificados: cargar_lista(mats, je=...) hace lo mismo con una lista de matrículas, también de técnicos
+de baja (desde el 30/11/2026; los periódicos automáticos siguen sin los de baja) (la pega en la
 app, tarjeta Pre-conteo, Gustavo/CM9651 o, desde el 24/11/2026, cualquier JE con los de su equipo). Con conteo
 creado usa su código; si no, uno provisional MANUAL-<matrícula>. Una carga a la vez (turno en el Apps Script) y,
 al terminar, aviso push al JE que la pidió.
@@ -244,8 +245,7 @@ def cargar_lista(mats, modo="subir", je=None):
                         try:
                             if not jefes.get(mat):
                                 raise RuntimeError("no tiene jefe de equipo en el cuadrante")
-                            if mat in bajas:
-                                raise RuntimeError("está de baja en el cuadrante")
+                            # 30/11/2026 (Gustavo): a mano sí se pueden pedir los de baja (para recoger su stock)
                             c = reales.get(mat) or {"conteo": f"MANUAL-{mat}", "org": "PESIAU", "mat": mat,
                                                     "nombre": _nombre_tecnico(mat), "creado": hoy}
                             try:
