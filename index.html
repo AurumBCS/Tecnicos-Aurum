@@ -525,6 +525,7 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
     <button class="tab-btn" id="tabEquipo" onclick="switchTab(&#39;equipo&#39;)">Mi equipo</button>
     <button class="tab-btn" id="tabConfirmaciones" onclick="abrirConfirmaciones()" style="color:var(--gold3);">📲 Confirmaciones (WhatsApp)</button>
     <button class="tab-btn" id="tabConfirmacionesSMS" onclick="abrirConfirmacionesSMS('je')" style="color:var(--gold3);">💬 Confirmaciones WhatsApp</button>
+    <button class="tab-btn" id="tabCodVenta" onclick="abrirCodVenta()" style="color:var(--gold3);">🛒 Codificar venta</button>
   </div>
   <!-- Tabs para JR -->
   <div class="tabs-bar" id="tabsBarJR" style="display:none">
@@ -4598,6 +4599,33 @@ let CONF_EQUIPO_CACHE = {};
 //  vuelve a comprobar, y solo para mantenimientos de su equipo.
 // ═══════════════════════════════════════════════════════════════
 const CUMPH_CACHE = {};
+// Ver el cumplimiento de otro JE de la misma provincia (vacaciones, 30/11/2026). Vacío = el propio.
+let CUMPH_VER = '';
+function cumphProvDeJE(id){
+  const ids = new Set((JERARQUIA[id]||[]).concat(id).map(m=>String(m).toUpperCase()));
+  const cuenta = {};
+  ((CURRENT_DATA&&CURRENT_DATA.tecnicos)||[]).forEach(t=>{
+    const p = String(t.provincia||'').trim();
+    if(p && ids.has(String(t.id).toUpperCase())) cuenta[p]=(cuenta[p]||0)+1;
+  });
+  return Object.keys(cuenta).sort((a,b)=>cuenta[b]-cuenta[a])[0] || '';
+}
+function cumphJesMismaProv(id){
+  const p = cumphProvDeJE(id);
+  if(!p) return [];
+  return (JERARQUIA['JR9426']||[]).filter(j=>j!==id && cumphProvDeJE(j)===p)
+    .sort((a,b)=>String(JE_NAMES[a]||a).localeCompare(String(JE_NAMES[b]||b)));
+}
+function cumphSelector(jeId){
+  if(CURRENT_USER_TYPE!=='je' || !CURRENT_JE_ID) return '';
+  const otros = cumphJesMismaProv(CURRENT_JE_ID);
+  if(!otros.length) return '';
+  const opt = (id, txt) => `<option value="${cumphEsc(id)}"${id===jeId?' selected':''}>${cumphEsc(txt)}</option>`;
+  return `<div style="margin-bottom:10px"><label style="font-size:.68rem;color:var(--muted);display:block;margin-bottom:4px">Ver el equipo de (por si alguien está de vacaciones):</label>
+    <select onchange="CUMPH_VER=(this.value===CURRENT_JE_ID?'':this.value);renderCumplimientoHoy(CURRENT_JE_ID)" style="width:100%;padding:8px 10px;background:var(--s2);border:1px solid var(--border2);border-radius:9px;color:var(--gold2);font-family:var(--font);font-size:.76rem;font-weight:700">
+    ${opt(CURRENT_JE_ID,'Mi equipo')}${otros.map(id=>opt(id, JE_NAMES[id]||id)).join('')}</select>
+    ${jeId!==CURRENT_JE_ID?'<div style="font-size:.68rem;color:#e0913a;margin-top:4px">Estás viendo otro equipo. El primer contacto del cliente solo lo ve su JE.</div>':''}</div>`;
+}
 let CUMPH_DNI = '';   // el DNI del login, solo en memoria (igual que CF.dni)
 
 function cumphEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -4617,6 +4645,7 @@ function cumphMomento(ts, ahora){
 async function renderCumplimientoHoy(jeId, recargar){
   const el = document.getElementById('equipoCumpHoy');
   if(!el || !jeId) return;
+  if(CURRENT_USER_TYPE==='je' && jeId===CURRENT_JE_ID && CUMPH_VER) jeId = CUMPH_VER;
   // Plegado por defecto: se abre al pulsar la cabecera y sigue abierto al actualizar
   const abierto = !!(el.querySelector('details.plegable')||{}).open;
   const plegado = (resumen, cuerpo) => `<details class="plegable"${abierto?' open':''}>
@@ -4741,6 +4770,7 @@ async function renderCumplimientoHoy(jeId, recargar){
   const resAvisos = (nFuera?` · <span style="color:#e05a4a;font-weight:800">🔴 ${nFuera} fuera de franja</span>`:'') + (nRiesgo?` · <span style="color:#e0913a;font-weight:800">⚠ ${nRiesgo} en riesgo</span>`:'');
   el.innerHTML = plegado(`<b style="color:var(--gold2)">${total}</b> mantenimientos · ${tecs.length} técnicos${resAvisos}${esHoy?'':' · <span style="color:#e05a4a">no es la de hoy</span>'}`, `
     <div style="background:var(--s1);border:1px solid var(--border2);border-radius:12px;padding:12px 14px">
+      ${cumphSelector(jeId)}
       <div style="font-size:.7rem;color:var(--gold2);font-weight:800;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Agenda de las 8:00 · ${cumphEsc(diaTxt)}${esHoy?'':' <span style="color:#e05a4a">(no es la de hoy)</span>'}</div>
       <div style="font-size:.8rem;margin-bottom:4px"><b style="color:var(--gold2)">${total}</b> mantenimientos en <b>${tecs.length}</b> técnicos.</div>
       <div style="font-size:.72rem;color:var(--muted);line-height:1.45;margin-bottom:10px">Son los que cuentan en el %Cumplimiento: los que se dejen sin hacer bajan el KPI. Lo que se añada durante el día no cuenta. Pulsa un mantenimiento para ver el primer contacto.</div>
@@ -4755,6 +4785,7 @@ async function renderCumplimientoHoy(jeId, recargar){
 async function cumphContacto(det, jeId, n){
   const caja = det.querySelector('.cumph-cont');
   if(caja.dataset.ok) return;
+  if(CURRENT_USER_TYPE==='je' && CURRENT_JE_ID && jeId!==CURRENT_JE_ID){ caja.textContent = 'El primer contacto solo lo ve el JE de este equipo.'; return; }
   caja.textContent = 'Cargando contacto…';
   try{
     const r = await fetch(SCRIPT_URL_AGENDA_CONTACTO(), {method:'POST', headers:{'Content-Type':'text/plain'},
