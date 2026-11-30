@@ -551,6 +551,7 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
         <div style="color:var(--muted);font-size:.7rem;margin-top:2px">Ábrelo desde tu móvil de trabajo para mandar los WhatsApp de mañana</div>
       </div>
     </div>
+    <div id="prodMain"></div>
     <div id="bannerCodVenta" onclick="abrirCodVenta()" style="cursor:pointer;display:flex;
          background:rgba(201,168,76,.1);border:1px solid rgba(201,168,76,.3);border-radius:12px;
          padding:12px 14px;margin:10px 0;align-items:center;gap:10px;">
@@ -589,6 +590,7 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
       <button onclick="showHistoricoEquipo(CURRENT_JE_ID,'equipoPanel')" style="width:100%;margin-bottom:14px;padding:10px 12px;background:var(--s1);border:1px solid var(--border2);border-radius:10px;color:var(--gold2);font-family:var(--font);font-size:.75rem;font-weight:700;cursor:pointer">📊 Histórico del equipo</button>
 
       <!-- Cumplimiento de hoy: lo que sale a las 8:00 y no puede quedar sin hacer -->
+      <div id="equipoProd" style="margin-bottom:14px"></div>
       <div id="equipoCumpHoy" style="margin-bottom:14px"></div>
 
       <!-- Uso de Confirmaciones SMS del equipo (hoy en vivo + días anteriores), plegado -->
@@ -1780,6 +1782,7 @@ function renderMain(tec, returnToEquipo=false){
   renderDocsPendientes(tec.id,'docsPendientesMain');
   renderMananaCard(tec.id,'mananaMain','mainPanel');
   if(!RUTA_SUG) loadRutaSugerencias().then(()=>{ if(CURRENT_TEC && CURRENT_TEC.id===tec.id) renderMananaCard(tec.id,'mananaMain','mainPanel'); });
+  try{ PROD.off=0; renderProdMes('prodMain',{mat:tec.id}); }catch(e){}
   // Reintento garantizado tras cargar docs
   const _tecId = tec.id;
   if(!DOCS_DATA.length){
@@ -1863,6 +1866,7 @@ function renderEquipoPanel(jeId){
   renderConfirmacionesEquipo(jeId);
   renderDescargaWhatsapp();
   renderCumplimientoHoy(jeId);
+  try{ PROD.offJe=0; renderProdMes('equipoProd',{je:jeId}); }catch(e){}
   PC_CONT = 'equipoPreconteo';
   renderPreconteo(jeId);
   document.getElementById('equipoKpis').innerHTML = kpiHtml;
@@ -4803,6 +4807,162 @@ async function cumphContacto(det, jeId, n){
 
 const CUMPH_EXEC = "https://script.google.com/macros/s/AKfycbxotyAfeX08YR-Sx4QuYCt41SOwmfVX5ltxq4n0L2-XVJoahUkdlo4_EY8-SCDfVgR7/exec";
 const SCRIPT_URL_AGENDA_HOY = je => CUMPH_EXEC + '?type=agenda-hoy&token=' + APP_TOKEN + '&je=' + encodeURIComponent(je);
+
+// ── Producción del mes en puntos (30/11/2026) ──
+// A = 1 punto, B = 2,2 (solo Completados). Objetivo: media de 7 por día de lunes a viernes del mes; los sábados
+// suman aparte. Cada día lo cuenta la Lambda desde Oracle (cada 20 min); martes y jueves lo confirma el informe
+// Mtos_Finalizados de Verisure (columna Tipologia A/B). Conversión = ventas (0+3 = 0,5 · 0+5 = 0,8 · 0+7 = 1, las
+// apunta el técnico) / visitas completadas (cada mantenimiento, A o B, es 1 visita); objetivo 15 %.
+// Se mide por meses, desde diciembre de 2026.
+const PROD_URL = CUMPH_EXEC + '?type=produccion-mes&token=' + APP_TOKEN;
+const PROD_VENTAS_URL = CUMPH_EXEC + '?type=ventas-dia&token=' + APP_TOKEN;
+const PROD_PRIMER_MES = '2026-12';
+const PROD = {off:0, offJe:0, cache:{}, diaVen:''};
+// Festivos que no cuentan para el objetivo (lunes a viernes). '*' = toda España; si no, provincias del cuadrante
+// (MD, MUR, MA… como en el campo provincia). 7/12/2026: el 6 cae en domingo y lo pasan al lunes Andalucía, Aragón,
+// Asturias, Cantabria, Castilla y León, Extremadura, Madrid, Murcia y La Rioja (no Cataluña, C. Valenciana,
+// Baleares ni Canarias). Hay que añadir los autonómicos de 2027 cuando se publiquen.
+const PROD_FESTIVOS = {
+  '2026-12-07':['MD','MUR','MA','SE','SEV','GR','CO','CA','AL','H','J'], '2026-12-08':'*', '2026-12-25':'*',
+  '2027-01-01':'*', '2027-01-06':'*', '2027-03-26':'*', '2027-10-12':'*', '2027-11-01':'*', '2027-12-06':'*', '2027-12-08':'*'
+};
+function prodFestivo(dia, prov){ const f = PROD_FESTIVOS[dia]; return !!f && (f==='*' || f.indexOf(String(prov||'').toUpperCase())>=0); }
+function prodProv(mat){ const t=(CURRENT_DATA&&CURRENT_DATA.tecnicos||[]).find(x=>String(x.id).toUpperCase()===String(mat).toUpperCase()); return t?t.provincia:''; }
+const PROD_MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function prodHoy(){ return new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Madrid'})).toLocaleDateString('sv-SE'); }
+function prodMes(off){
+  let [y,m] = prodHoy().slice(0,7).split('-').map(Number);
+  if(`${y}-${String(m).padStart(2,'0')}` < PROD_PRIMER_MES){ [y,m] = PROD_PRIMER_MES.split('-').map(Number); }
+  const f = new Date(y, m-1+off, 1, 12);
+  return `${f.getFullYear()}-${String(f.getMonth()+1).padStart(2,'0')}`;
+}
+function prodN(x){ return (Math.round(x*10)/10).toLocaleString('es-ES',{maximumFractionDigits:1}); }
+function prodCalc(t, d){
+  const prov = prodProv(t.mat);
+  // puntos y visitas de cada día: Verisure si ya lo trae; si no, Oracle
+  const valor = dia => t.verisure[dia] ? {p:t.verisure[dia][2], n:t.verisure[dia][0]+t.verisure[dia][1], v:true, o:t.oracle[dia]}
+    : (t.oracle[dia] ? {p:t.oracle[dia][2], n:t.oracle[dia][0]+t.oracle[dia][1], v:false} : null);
+  const vEq = x => x ? 0.5*x[0]+0.8*x[1]+x[2] : 0;
+  const hoy = prodHoy();
+  let lv=0, sab=0, visitas=0, ventas=0;
+  d.dias.forEach(dia=>{ const x=valor(dia); const s=new Date(dia+'T12:00:00').getDay()===6 || prodFestivo(dia, prov);
+    if(x){ if(s) sab+=x.p; else lv+=x.p; visitas+=x.n; } ventas+=vEq((t.ventas||{})[dia]); });
+  const laborables = d.dias.filter(x=>new Date(x+'T12:00:00').getDay()!==6 && !prodFestivo(x, prov));
+  return {valor, vEq, lv, sab, total:lv+sab, visitas, ventas, pct: visitas? ventas/visitas*100 : 0,
+    objetivo: 7*laborables.length, laborables, hoy, prov};
+}
+async function renderProdMes(contId, q){
+  const el = document.getElementById(contId); if(!el) return;
+  const esJe = !!q.je, off = esJe ? PROD.offJe : PROD.off;
+  const mes = prodMes(off), clave = (q.je||q.mat)+'|'+mes;
+  const nomMes = PROD_MESES[Number(mes.slice(5))-1]+' '+mes.slice(0,4);
+  const abierto = !!(el.querySelector('details')||{}).open;
+  const marco = (res, cuerpo) => `<details class="plegable"${abierto?' open':''}><summary class="section-head" style="margin-top:0">📈 Producción de ${PROD_MESES[Number(mes.slice(5))-1]}${res?` <span style="color:var(--text2);font-weight:400;text-transform:none;letter-spacing:0">· ${res}</span>`:''}</summary>${cuerpo}</details>`;
+  let d = PROD.cache[clave];
+  if(!d || Date.now()-d._t > 5*60000){
+    el.innerHTML = marco('cargando…','');
+    try{
+      const r = await fetch(PROD_URL+'&mes='+mes+(q.je?'&je='+encodeURIComponent(q.je):'&mat='+encodeURIComponent(q.mat)));
+      d = await r.json(); if(!d.ok) throw new Error(d.error);
+      d._t = Date.now(); PROD.cache[clave] = d;
+    }catch(e){ el.innerHTML = marco('no se pudo cargar',''); return; }
+  }
+  const qq = JSON.stringify(q).replace(/"/g,'&quot;'), k = esJe?'offJe':'off';
+  const btn = 'background:var(--s2);border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:4px 10px';
+  const nav = `<div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0 10px">
+    <button ${mes<=PROD_PRIMER_MES?`disabled style="opacity:.3;${btn}"`:`onclick="PROD.${k}--;renderProdMes('${contId}',${qq})" style="${btn}"`}>◀</button>
+    <span style="font-size:.76rem;color:var(--muted);text-transform:capitalize">${nomMes}</span>
+    <button ${mes>=prodHoy().slice(0,7)?`disabled style="opacity:.3;${btn}"`:`onclick="PROD.${k}++;renderProdMes('${contId}',${qq})" style="${btn}"`}>▶</button></div>`;
+  if(!esJe){
+    const t = d.tecnicos[0] || {mat:q.mat, oracle:{}, verisure:{}, ventas:{}};
+    const c = prodCalc(t, d), hoy = c.hoy;
+    // calendario: una fila por semana, L a S
+    const semanas = []; let fila = null;
+    d.dias.forEach(dia=>{ const dow=(new Date(dia+'T12:00:00').getDay()+6)%7; if(!fila||dow===0){ fila=Array(6).fill(null); semanas.push(fila); } fila[dow]=dia; });
+    const celda = dia => {
+      if(!dia) return '<td></td>';
+      const x=c.valor(dia), futuro=dia>hoy, p=x?x.p:0, fest=prodFestivo(dia, c.prov);
+      if(fest && !x) return `<td style="text-align:center;padding:4px 0"><div style="font-size:.58rem;color:var(--muted)">${Number(dia.slice(8))}</div><div style="font-size:.66rem;color:var(--muted)">Fest.</div></td>`;
+      const col = futuro ? 'var(--muted)' : !x ? '#e05a4a' : p>=7?'var(--green)':p>=5?'#e0913a':'#e05a4a';
+      const marca = x ? (x.v ? (x.o && Math.abs(x.o[2]-x.p)>0.05 ? '<div style="font-size:.5rem;color:#e0913a">≠</div>' : '<div style="font-size:.5rem;color:var(--green)">✓</div>') : '<div style="font-size:.5rem;color:var(--muted)">·</div>') : '';
+      return `<td style="text-align:center;padding:4px 0;${dia===hoy?'outline:1px solid var(--gold3);border-radius:6px':''}"><div style="font-size:.58rem;color:var(--muted)">${Number(dia.slice(8))}</div><div style="font-size:.8rem;font-weight:800;color:${col}">${futuro?'':(x?prodN(p):'0')}</div>${marca}</td>`;
+    };
+    const tabla = `<table style="width:100%;border-collapse:separate;border-spacing:2px"><thead><tr style="font-size:.62rem;color:var(--muted)">${['L','M','X','J','V','S'].map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${semanas.map(f=>`<tr>${f.map(celda).join('')}</tr>`).join('')}</tbody></table>`;
+    let msg = '';
+    if(mes===hoy.slice(0,7)){
+      const hoyX = c.valor(hoy), dowHoy = new Date(hoy+'T12:00:00').getDay();
+      if(dowHoy>=1 && dowHoy<=5 && !prodFestivo(hoy, c.prov)) msg += `Hoy: <b>${prodN(hoyX?hoyX.p:0)}</b> de 7 puntos. `;
+      msg += `Llevas <b>${prodN(c.total)}</b> de ${c.objetivo} en el mes. `;
+      const falta = c.objetivo - c.total;
+      const quedan = c.laborables.filter(x=>x>hoy).length, sabados = d.dias.filter(x=>x>hoy && new Date(x+'T12:00:00').getDay()===6).length;
+      if(falta<=0) msg += '<span style="color:var(--green)">Objetivo del mes cubierto.</span>';
+      else if(quedan>0){
+        const porDia = falta/quedan;
+        msg += `Te faltan <b>${prodN(falta)}</b>: ${prodN(porDia)} por día en los ${quedan} días de lunes a viernes que quedan`;
+        msg += porDia>7.05 && sabados ? `, o <b>abrir algún sábado</b> (con los ${sabados} sábados que quedan serían ${prodN(falta/(quedan+sabados))} por día).` : '.';
+      } else msg += sabados ? `Te faltan <b>${prodN(falta)}</b>: solo queda abrir el sábado.` : `Faltaron ${prodN(falta)} para el objetivo.`;
+    } else msg = `Mes: <b>${prodN(c.total)}</b> de ${c.objetivo} (lunes a viernes ${prodN(c.lv)}${c.sab?` + sábados y festivos ${prodN(c.sab)}`:''}).`;
+    el.innerHTML = marco(`${prodN(c.total)} / ${c.objetivo}`, `${nav}
+      <div style="background:var(--s1);border:1px solid var(--border2);border-radius:12px;padding:10px 10px 12px">
+        ${tabla}
+        <div style="font-size:.78rem;margin-top:10px;line-height:1.45">${msg}</div>
+        ${prodVentasHtml(t, d, c, contId, q)}
+      </div>`);
+    return;
+  }
+  // Vista del JE: una fila por técnico, los que van más cortos primero
+  const hoy = prodHoy();
+  const filas = d.tecnicos.map(t=>{
+    const c = prodCalc(t, d), nombre=(ROSTER_NOMBRES&&ROSTER_NOMBRES[t.mat])||t.mat;
+    const transcurridos = c.laborables.filter(x=>x<=hoy).length, debe = 7*transcurridos;
+    const media = transcurridos ? c.lv/transcurridos : 0;
+    return {c, debe, html:`<tr><td style="padding:6px 4px;font-size:.72rem;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${cumphEsc(nombre)}</td>
+      <td style="text-align:center;font-weight:800;color:${c.total>=debe?'var(--green)':'#e0913a'}">${prodN(c.total)}<span style="color:var(--muted);font-weight:400;font-size:.62rem"> / ${debe}</span></td>
+      <td style="text-align:center;color:${media>=7?'var(--green)':media>=5?'#e0913a':'#e05a4a'}">${transcurridos?prodN(media):'–'}</td>
+      <td style="text-align:center;color:${c.pct>=15?'var(--green)':'#e0913a'}">${c.visitas?prodN(c.pct)+'%':'–'}</td></tr>`};
+  }).sort((a,b)=>(a.c.total-a.debe)-(b.c.total-b.debe));
+  const mediaEq = filas.length ? filas.reduce((s,f)=>s+f.c.total,0)/filas.length : 0;
+  el.innerHTML = marco(`media ${prodN(mediaEq)} puntos`, `${nav}
+    <div style="background:var(--s1);border:1px solid var(--border2);border-radius:12px;padding:8px 6px;overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;font-size:.74rem"><thead><tr style="color:var(--muted);font-size:.64rem"><th style="text-align:left;padding:4px">Técnico</th><th>Puntos / a hoy</th><th>Media L-V</th><th>Conv.</th></tr></thead>
+      <tbody>${filas.map(f=>f.html).join('')||'<tr><td colspan="4" style="color:var(--muted);padding:8px">Sin datos este mes.</td></tr>'}</tbody></table>
+    </div>`);
+}
+function prodVentasHtml(t, d, c, contId, q){
+  const hoy = c.hoy;
+  const propio = USUARIO_TRACK_ID && String(USUARIO_TRACK_ID).toUpperCase()===String(t.mat).toUpperCase();
+  const pasados = d.dias.filter(x=>x<=hoy);
+  const diaSel = PROD.diaVen && pasados.indexOf(PROD.diaVen)>=0 ? PROD.diaVen : pasados.slice(-1)[0];
+  const vd = (t.ventas||{})[diaSel] || [0,0,0], xd = diaSel ? c.valor(diaSel) : null;
+  let texto = `Conversión del mes: <b style="color:${c.pct>=15?'var(--green)':'#e0913a'}">${c.visitas?prodN(c.pct)+' %':'–'}</b> (${prodN(c.ventas)} ${c.ventas===1?'venta':'ventas'} en ${c.visitas} ${c.visitas===1?'visita':'visitas'}).`;
+  if(c.visitas){
+    const falta = 0.15*c.visitas - c.ventas;
+    texto += falta>0.001 ? ` Para el 15 % te faltan <b>${prodN(falta)}</b> ventas: ${Math.ceil(falta)} de 0+7, o ${Math.ceil(falta/0.8)} de 0+5, o ${Math.ceil(falta/0.5)} de 0+3.` : ' <span style="color:var(--green)">Estás en el 15 % o más.</span>';
+  }
+  const dsem = x => ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'][new Date(x+'T12:00:00').getDay()];
+  const opts = pasados.slice(-7).map(x=>`<option value="${x}"${x===diaSel?' selected':''}>${dsem(x)} ${Number(x.slice(8))}</option>`).join('');
+  const qq = JSON.stringify(q).replace(/"/g,'&quot;');
+  const inp = (k,i,lab) => `<label style="flex:1;text-align:center;font-size:.7rem;color:var(--muted)">${lab}<input id="pv${k}" type="number" min="0" max="50" inputmode="numeric" value="${vd[i]||0}" style="width:100%;box-sizing:border-box;margin-top:3px;padding:8px 4px;text-align:center;background:var(--s2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-size:.95rem;font-weight:800"></label>`;
+  const form = propio && opts ? `<div style="display:flex;gap:6px;align-items:flex-end;margin-top:8px">
+      <select onchange="PROD.diaVen=this.value;renderProdMes('${contId}',${qq})" style="flex:1.2;padding:8px 4px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;color:var(--gold2);font-size:.72rem">${opts}</select>
+      ${inp(3,0,'0+3')}${inp(5,1,'0+5')}${inp(7,2,'0+7')}
+      <button onclick="prodGuardarVentas('${diaSel}','${contId}',${qq})" style="flex:1;padding:9px 4px;background:var(--gold3);border:none;border-radius:8px;color:#111;font-weight:800;font-size:.72rem">Guardar</button></div>
+      <div id="pvMsg" style="font-size:.68rem;color:var(--muted);margin-top:4px">${xd?`Ese día: ${xd.n} ${xd.n===1?'visita':'visitas'}, ${prodN(c.vEq(vd))} ${c.vEq(vd)===1?'venta':'ventas'} (${prodN(c.vEq(vd)/xd.n*100)} %).`:'Apunta cuántas ventas hiciste ese día.'}</div>` : '';
+  return `<div style="border-top:1px solid var(--border);margin-top:12px;padding-top:10px">
+    <div style="font-size:.7rem;color:var(--gold2);font-weight:800;text-transform:uppercase;letter-spacing:.05em">🛒 Ventas y conversión</div>
+    <div style="font-size:.78rem;margin-top:6px;line-height:1.45">${texto}</div>${form}</div>`;
+}
+async function prodGuardarVentas(dia, contId, q){
+  const v = k => parseInt((document.getElementById('pv'+k)||{}).value,10)||0;
+  const msg = document.getElementById('pvMsg'); if(msg) msg.textContent='Guardando…';
+  try{
+    const r = await fetch(PROD_VENTAS_URL, {method:'POST', headers:{'Content-Type':'text/plain'},
+      body: JSON.stringify({mat: USUARIO_TRACK_ID, dni: CUMPH_DNI, dia, v3:v(3), v5:v(5), v7:v(7)})});
+    const j = await r.json(); if(!j.ok) throw new Error(j.error||'no guardado');
+    PROD.diaVen = dia; Object.keys(PROD.cache).forEach(k=>delete PROD.cache[k]);
+    renderProdMes(contId, q);
+  }catch(e){ if(msg) msg.textContent='No se pudo guardar: '+e.message; }
+}
 const SCRIPT_URL_AGENDA_CONTACTO = () => CUMPH_EXEC + '?type=agenda-contacto&token=' + APP_TOKEN;
 
 // ── Descarga de Aurum WhatsApp (app del JE) con los pasos según su sistema ──
