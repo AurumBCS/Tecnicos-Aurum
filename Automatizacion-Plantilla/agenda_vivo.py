@@ -148,6 +148,23 @@ def avisos(csvs, gente, sugerencias, ahora):
     """Lista de avisos [{mat, id, titulo, cuerpo}] para esta pasada."""
     out = []
     ahora_min = ahora.hour * 60 + ahora.minute
+    # Quién de Aurum tiene hueco para hacerlo, en su bucket o en uno colindante (huecos_vivo.py, 27/11/2026)
+    try:
+        import huecos_vivo
+        rs, tabla = huecos_vivo.rutas(csvs), huecos_vivo.colindantes()
+    except Exception as e:
+        print(f"[vivo] sugerencias de hueco no disponibles: {type(e).__name__}: {e}")
+        rs = None
+
+    def quien(n):
+        if rs is None:
+            return ""
+        try:
+            return " " + huecos_vivo.texto(huecos_vivo.candidatos(n, rs, gente, ahora_min, ahora.weekday() == 5, tabla))
+        except Exception as e:
+            print(f"[vivo] sugerencia de hueco para {n} no calculada: {type(e).__name__}: {e}")
+            return ""
+
     for n, r in _filas(csvs):
         e = ESTADOS.get(str(r.get("Estado TOA") or "").strip(), "?")
         mat = str(r.get("Técnico") or "").strip().upper()
@@ -172,10 +189,10 @@ def avisos(csvs, gente, sugerencias, ahora):
         antes = len(out)
         if ahora_min >= f[1] * 60:
             out.append({"mat": je, "id": "fuera:" + n, "titulo": f"🔴 Fuera de franja · {nombre}",
-                        "cuerpo": f"{tipo or 'Mto'} {n}, franja {f[0]}-{f[1]}h, sin empezar a las {ahora:%H:%M}."})
+                        "cuerpo": f"{tipo or 'Mto'} {n}, franja {f[0]}-{f[1]}h, sin empezar a las {ahora:%H:%M}." + quien(n)})
         elif ini is not None and ini >= f[1] * 60:
             out.append({"mat": je, "id": "riesgo:" + n, "titulo": f"🟠 En riesgo · {nombre}",
-                        "cuerpo": f"{tipo or 'Mto'} {n}, franja {f[0]}-{f[1]}h: Oracle prevé empezar a las {str(r.get('Hora de Inicio'))[:5]}."})
+                        "cuerpo": f"{tipo or 'Mto'} {n}, franja {f[0]}-{f[1]}h: Oracle prevé empezar a las {str(r.get('Hora de Inicio'))[:5]}." + quien(n)})
         if copia and len(out) > antes:
             out.append(dict(out[-1], mat=copia, id="copia-" + out[-1]["id"]))
     return out

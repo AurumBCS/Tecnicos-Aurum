@@ -31,6 +31,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY *.py ./
 # Catalogo de referencias del pre-conteo (ov_preconteo.py)
 COPY items_catalogo.json ./
+# Buckets colindantes para sugerir quién tiene hueco (huecos_vivo.py)
+COPY buckets_colindantes.json ./
 
 ENTRYPOINT ["python", "-m", "awslambdaric"]
 CMD ["lambda_handler.handler"]
