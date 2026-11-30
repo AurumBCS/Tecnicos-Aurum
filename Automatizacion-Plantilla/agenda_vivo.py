@@ -279,6 +279,36 @@ def estados_a_hoja(est, hoy):
             + (f", errores: {'; '.join(r.get('errores', [])[:5])}" if r.get("errores") else ""))
 
 
+# Producción en puntos (Gustavo, 30/11/2026): A = 1, B = 2,2; solo los Completados. B: montaje/nueva instalación,
+# ANP, upgrade/cambio de equipo, ampliación de más de 6 y ampliaciones de 2 o más cámaras Arlo. Lo demás, A
+# (desmontaje y ampliación 3 a 6 incluidos). Verisure lo confirma después con la Tipologia de Mtos_Finalizados.
+def _es_b(tipo):
+    import re
+    import unicodedata
+    t = unicodedata.normalize("NFD", str(tipo or "").lower())
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    if "desmontaje" in t:
+        return False
+    if re.search(r"montaje|nueva instalacion|\banp\b|upgrade|cambio de equipo|mas de 6", t):
+        return True
+    m = re.search(r"(\d+)\s*camaras?", t)
+    return bool(m and int(m.group(1)) >= 2)
+
+
+def produccion(csvs):
+    """{matrícula: [nº A completados, nº B completados]} de hoy."""
+    prod, vistos = {}, set()
+    for n, r in _filas(csvs):
+        if n in vistos or str(r.get("Estado TOA") or "").strip() != "Completado":
+            continue
+        vistos.add(n)
+        mat = str(r.get("Técnico") or "").strip().upper()
+        if not mat:
+            continue
+        prod.setdefault(mat, [0, 0])[1 if _es_b(r.get("Tipo de Actividad")) else 0] += 1
+    return prod
+
+
 def main():
     from playwright.sync_api import sync_playwright
 
@@ -314,6 +344,12 @@ def main():
     hora = datetime.now(TZ).strftime("%H:%M")
     res = _post("agenda-vivo", {"key": _clave(), "dia": hoy, "hora": hora, "estados": est})
     print(f"[vivo] {hoy} {hora}: {res.get('guardados')} estados subidos")
+    try:
+        prod = produccion(csvs)
+        r = _post("produccion-dia", {"key": _clave(), "dia": hoy, "hora": hora, "prod": prod})
+        print(f"[vivo] producción: {r.get('guardados')} técnicos con completados")
+    except Exception as e:
+        print(f"[vivo] producción no subida: {type(e).__name__}: {e}")
     try:
         lista = avisos(csvs, cuadrante(), sugerencias_rm(hoy), ahora)
         r = enviar_avisos(lista)
