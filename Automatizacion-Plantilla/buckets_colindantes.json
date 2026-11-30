@@ -1,0 +1,335 @@
+{
+ "_nota": "Buckets de Oracle (grupos Aurum) colindantes, para sugerir quién puede hacer un mantenimiento en riesgo (huecos_vivo.py). Sacado el 27/11/2026 de la distancia entre los centros de las actividades de cada bucket y corregido a mano. Editable: cada bucket con la lista de sus vecinos.",
+ "colindantes": {
+  "Alicante Benidorm Aurum": [
+   "Alicante Centro Aurum"
+  ],
+  "Alicante Centro Aurum": [
+   "Alicante Benidorm Aurum",
+   "Alicante Elche Aurum"
+  ],
+  "Alicante Elche Aurum": [
+   "Alicante Centro Aurum"
+  ],
+  "Bcn Baix LLobregat Aurum": [
+   "BCN Castelldefels Aurum",
+   "BCN Ciudad Norte Aurum",
+   "BCN San Cugat Aurum",
+   "BCN Terrassa Aurum",
+   "Bcn Ciudad Centro Aurum",
+   "Bcn Ciudad Sur Aurum"
+  ],
+  "BCN Berga Aurum": [
+   "BCN Terrassa Aurum"
+  ],
+  "BCN Castelldefels Aurum": [
+   "Bcn Baix LLobregat Aurum",
+   "Bcn Ciudad Centro Aurum",
+   "Bcn Ciudad Sur Aurum"
+  ],
+  "Bcn Ciudad Centro Aurum": [
+   "BCN Castelldefels Aurum",
+   "BCN Ciudad Norte Aurum",
+   "BCN Maresme Centro Aurum",
+   "Bcn Baix LLobregat Aurum",
+   "Bcn Ciudad Sur Aurum"
+  ],
+  "BCN Ciudad Norte Aurum": [
+   "BCN Maresme Centro Aurum",
+   "BCN Maresme Sur Aurum",
+   "BCN Sabadell Aurum",
+   "Bcn Baix LLobregat Aurum",
+   "Bcn Ciudad Centro Aurum",
+   "Bcn Ciudad Sur Aurum"
+  ],
+  "Bcn Ciudad Sur Aurum": [
+   "BCN Castelldefels Aurum",
+   "BCN Ciudad Norte Aurum",
+   "BCN Maresme Centro Aurum",
+   "BCN San Cugat Aurum",
+   "Bcn Baix LLobregat Aurum",
+   "Bcn Ciudad Centro Aurum"
+  ],
+  "BCN Maresme Centro Aurum": [
+   "BCN Ciudad Norte Aurum",
+   "BCN Maresme Sur Aurum",
+   "Bcn Ciudad Centro Aurum",
+   "Bcn Ciudad Sur Aurum"
+  ],
+  "BCN Maresme Sur Aurum": [
+   "BCN Ciudad Norte Aurum",
+   "BCN Maresme Centro Aurum"
+  ],
+  "BCN Sabadell Aurum": [
+   "BCN Ciudad Norte Aurum",
+   "BCN San Cugat Aurum",
+   "BCN Terrassa Aurum"
+  ],
+  "BCN San Cugat Aurum": [
+   "BCN Sabadell Aurum",
+   "BCN Terrassa Aurum",
+   "Bcn Baix LLobregat Aurum",
+   "Bcn Ciudad Sur Aurum"
+  ],
+  "BCN Sitges Aurum": [
+   "Tarragona Vendrell Aurum"
+  ],
+  "BCN Terrassa Aurum": [
+   "BCN Berga Aurum",
+   "BCN Sabadell Aurum",
+   "BCN San Cugat Aurum",
+   "Bcn Baix LLobregat Aurum"
+  ],
+  "Castellon Centro Aurum": [
+   "Castellon Sur Aurum"
+  ],
+  "Castellon Sur Aurum": [
+   "Castellon Centro Aurum",
+   "Valencia norte Aurum"
+  ],
+  "Girona Centro Aurum": [
+   "Girona Rosas Aurum",
+   "Girona Vidreres Aurum"
+  ],
+  "Girona Figueras Aurum": [
+   "Girona Rosas Aurum"
+  ],
+  "Girona Rosas Aurum": [
+   "Girona Centro Aurum",
+   "Girona Figueras Aurum"
+  ],
+  "Girona Vidreres Aurum": [
+   "Girona Centro Aurum"
+  ],
+  "LLeida Aurum": [
+   "LLeida Mollerusa Aurum"
+  ],
+  "LLeida Mollerusa Aurum": [
+   "LLeida Aurum"
+  ],
+  "Madrid A3 Aurum": [
+   "Madrid Alcala Meco Aurum",
+   "Madrid San Blas Aurum",
+   "Madrid Vicalvaro Aurum"
+  ],
+  "Madrid A42 Aurum": [
+   "MD Boadilla Villaviciosa Aurum",
+   "Madrid Carabanchel Aurum",
+   "Madrid Leganes Aurum",
+   "Madrid Sur Aurum",
+   "Toledo Illescas Aurum",
+   "Toledo Seseña Aurum"
+  ],
+  "Madrid Alcala Meco Aurum": [
+   "Madrid A3 Aurum",
+   "Madrid Algete Aurum",
+   "Madrid San Blas Aurum"
+  ],
+  "Madrid Algete Aurum": [
+   "Madrid Alcala Meco Aurum",
+   "Madrid Colmenar Aurum",
+   "Madrid San Blas Aurum",
+   "Madrid las Tablas Aurum"
+  ],
+  "Madrid Bravo Murillo Aurum": [
+   "Madrid Centro Aurum",
+   "Madrid Colmenar Aurum",
+   "Madrid Sol Aurum",
+   "Madrid Vicalvaro Aurum",
+   "Madrid las Tablas Aurum"
+  ],
+  "Madrid Carabanchel Aurum": [
+   "Madrid A42 Aurum",
+   "Madrid Centro Aurum",
+   "Madrid Leganes Aurum",
+   "Madrid Pozuelo Aurum",
+   "Madrid Sol Aurum"
+  ],
+  "Madrid Centro Aurum": [
+   "Madrid Bravo Murillo Aurum",
+   "Madrid Carabanchel Aurum",
+   "Madrid Colmenar Aurum",
+   "Madrid Sol Aurum",
+   "Madrid Vicalvaro Aurum",
+   "Madrid las Tablas Aurum"
+  ],
+  "Madrid Colmenar Aurum": [
+   "Madrid Algete Aurum",
+   "Madrid Bravo Murillo Aurum",
+   "Madrid Centro Aurum",
+   "Madrid las Tablas Aurum"
+  ],
+  "Madrid El Escorial Aurum": [
+   "MD Boadilla Villaviciosa Aurum",
+   "Madrid Las Rozas Aurum",
+   "Madrid Pozuelo Aurum",
+   "Madrid Villalba Aurum"
+  ],
+  "Madrid Las Rozas Aurum": [
+   "MD Boadilla Villaviciosa Aurum",
+   "Madrid El Escorial Aurum",
+   "Madrid Pozuelo Aurum",
+   "Madrid Villalba Aurum"
+  ],
+  "Madrid las Tablas Aurum": [
+   "Madrid Algete Aurum",
+   "Madrid Bravo Murillo Aurum",
+   "Madrid Centro Aurum",
+   "Madrid Colmenar Aurum"
+  ],
+  "Madrid Leganes Aurum": [
+   "Madrid A42 Aurum",
+   "Madrid Carabanchel Aurum",
+   "Madrid Sol Aurum",
+   "Madrid Sur Aurum",
+   "Toledo Seseña Aurum"
+  ],
+  "Madrid Pozuelo Aurum": [
+   "MD Boadilla Villaviciosa Aurum",
+   "Madrid Carabanchel Aurum",
+   "Madrid El Escorial Aurum",
+   "Madrid Las Rozas Aurum"
+  ],
+  "Madrid San Blas Aurum": [
+   "Madrid A3 Aurum",
+   "Madrid Alcala Meco Aurum",
+   "Madrid Algete Aurum"
+  ],
+  "Madrid Sol Aurum": [
+   "Madrid Bravo Murillo Aurum",
+   "Madrid Carabanchel Aurum",
+   "Madrid Centro Aurum",
+   "Madrid Leganes Aurum",
+   "Madrid Vicalvaro Aurum"
+  ],
+  "Madrid Sur Aurum": [
+   "Madrid A42 Aurum",
+   "Madrid Leganes Aurum",
+   "Toledo Seseña Aurum"
+  ],
+  "Madrid Vicalvaro Aurum": [
+   "Madrid A3 Aurum",
+   "Madrid Bravo Murillo Aurum",
+   "Madrid Centro Aurum",
+   "Madrid Sol Aurum"
+  ],
+  "Madrid Villalba Aurum": [
+   "MD Boadilla Villaviciosa Aurum",
+   "Madrid El Escorial Aurum",
+   "Madrid Las Rozas Aurum"
+  ],
+  "Malaga Aurum": [
+   "Malaga Mijas Aurum"
+  ],
+  "Malaga Mijas Aurum": [
+   "Malaga Aurum"
+  ],
+  "Mallorca Palma Aurum": [],
+  "MD Boadilla Villaviciosa Aurum": [
+   "Madrid A42 Aurum",
+   "Madrid El Escorial Aurum",
+   "Madrid Las Rozas Aurum",
+   "Madrid Pozuelo Aurum",
+   "Madrid Villalba Aurum"
+  ],
+  "Murcia Aguilas Aurum": [],
+  "Murcia Cartagena Aurum": [
+   "Murcia San Javier Aurum"
+  ],
+  "Murcia Centro Aurum": [
+   "Murcia Molina Aurum",
+   "Murcia San Javier Aurum"
+  ],
+  "Murcia Molina Aurum": [
+   "Murcia Centro Aurum",
+   "Murcia San Javier Aurum"
+  ],
+  "Murcia San Javier Aurum": [
+   "Murcia Cartagena Aurum",
+   "Murcia Centro Aurum",
+   "Murcia Molina Aurum"
+  ],
+  "Segovia Aurum": [],
+  "Sevilla Aljarafe Aurum": [
+   "Sevilla Centro Aurum",
+   "Sevilla Dos Hermanas Aurum",
+   "Sevilla Rinconada Aurum"
+  ],
+  "Sevilla Centro Aurum": [
+   "Sevilla Aljarafe Aurum",
+   "Sevilla Dos Hermanas Aurum",
+   "Sevilla Rinconada Aurum"
+  ],
+  "Sevilla Dos Hermanas Aurum": [
+   "Sevilla Aljarafe Aurum",
+   "Sevilla Centro Aurum",
+   "Sevilla Lebrija Aurum",
+   "Sevilla Rinconada Aurum"
+  ],
+  "Sevilla Lebrija Aurum": [
+   "Sevilla Dos Hermanas Aurum"
+  ],
+  "Sevilla Rinconada Aurum": [
+   "Sevilla Aljarafe Aurum",
+   "Sevilla Centro Aurum",
+   "Sevilla Dos Hermanas Aurum"
+  ],
+  "Tarragona Reus Aurum": [
+   "Tarragona Vendrell Aurum"
+  ],
+  "Tarragona Vendrell Aurum": [
+   "BCN Sitges Aurum",
+   "Tarragona Reus Aurum"
+  ],
+  "Tenerife Adeje Aurum": [
+   "Tenerife Granadilla Aurum"
+  ],
+  "Tenerife Capital Aurum": [
+   "Tenerife La Laguna Aurum"
+  ],
+  "Tenerife Granadilla Aurum": [
+   "Tenerife Adeje Aurum"
+  ],
+  "Tenerife La Laguna Aurum": [
+   "Tenerife Capital Aurum"
+  ],
+  "Toledo Illescas Aurum": [
+   "Madrid A42 Aurum",
+   "Toledo Seseña Aurum"
+  ],
+  "Toledo Seseña Aurum": [
+   "Madrid A42 Aurum",
+   "Madrid Leganes Aurum",
+   "Madrid Sur Aurum",
+   "Toledo Illescas Aurum"
+  ],
+  "Toledo Talavera Aurum": [],
+  "Valencia capital Aurum": [
+   "Valencia Eliana Aurum",
+   "Valencia Torrente Aurum",
+   "Valencia norte Aurum"
+  ],
+  "Valencia Cheste Aurum": [
+   "Valencia Eliana Aurum",
+   "Valencia Torrente Aurum"
+  ],
+  "Valencia Cullera Aurum": [
+   "Valencia Torrente Aurum"
+  ],
+  "Valencia Eliana Aurum": [
+   "Valencia Cheste Aurum",
+   "Valencia capital Aurum",
+   "Valencia norte Aurum"
+  ],
+  "Valencia norte Aurum": [
+   "Castellon Sur Aurum",
+   "Valencia Eliana Aurum",
+   "Valencia capital Aurum"
+  ],
+  "Valencia Torrente Aurum": [
+   "Valencia Cheste Aurum",
+   "Valencia Cullera Aurum",
+   "Valencia capital Aurum"
+  ]
+ }
+}
