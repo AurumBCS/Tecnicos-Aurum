@@ -295,17 +295,53 @@ def _es_b(tipo):
     return bool(m and int(m.group(1)) >= 2)
 
 
+def _hora_min(h):
+    import re
+    m = re.match(r"^\s*(\d{1,2}):(\d{2})", str(h or ""))
+    return int(m.group(1)) * 60 + int(m.group(2)) if m else None
+
+
+# Gustavo, 01/12/2026: Verisure no cuenta una ampliación del mismo cliente (Número de Instalación) que empieza
+# menos de 4 horas después de que acabe otro mantenimiento completado de ese cliente el mismo día (p. ej. montaje
+# y ampliación seguidos). Si empieza a las 4 h o más, cuenta normal. El primero cuenta siempre.
+SEPARACION_AMPLIACION = 4 * 60
+
+
+def _ampliacion_seguida(r, completados):
+    t = str(r.get("Tipo de Actividad") or "").lower()
+    inst = str(r.get("Número de Instalación") or "").strip()
+    ini = _hora_min(r.get("Hora de Inicio"))
+    if "ampliaci" not in t or not inst or ini is None:
+        return False
+    for o in completados:
+        if o is r or str(o.get("Número de Instalación") or "").strip() != inst:
+            continue
+        fin = _hora_min(o.get("Hora de Fin"))
+        if fin is not None and fin <= ini + 5 and ini - fin < SEPARACION_AMPLIACION \
+                and (_hora_min(o.get("Hora de Inicio")) or 0) < ini:
+            return True
+    return False
+
+
 def produccion(csvs):
-    """{matrícula: [nº A completados, nº B completados]} de hoy."""
-    prod, vistos = {}, set()
+    """{matrícula: [nº A completados, nº B completados]} de hoy, sin las ampliaciones seguidas."""
+    completados, vistos = [], set()
     for n, r in _filas(csvs):
         if n in vistos or str(r.get("Estado TOA") or "").strip() != "Completado":
             continue
         vistos.add(n)
+        completados.append(r)
+    prod, quitadas = {}, 0
+    for r in completados:
         mat = str(r.get("Técnico") or "").strip().upper()
         if not mat:
             continue
+        if _ampliacion_seguida(r, completados):
+            quitadas += 1
+            continue
         prod.setdefault(mat, [0, 0])[1 if _es_b(r.get("Tipo de Actividad")) else 0] += 1
+    if quitadas:
+        print(f"[vivo] producción: {quitadas} ampliaciones seguidas del mismo cliente no cuentan")
     return prod
 
 
