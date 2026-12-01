@@ -8681,7 +8681,7 @@ function codvPintar(){
      <button onclick="cerrarCodVenta()" aria-label="Cerrar" style="background:none;border:1px solid var(--border2);color:var(--gold2);border-radius:9px;padding:6px 11px;font-size:.9rem">←</button>
      <div style="color:var(--gold2);font-weight:800;font-size:.95rem">🛒 Codificar una venta</div>
    </div>
-   <div style="display:flex;gap:6px;margin-bottom:14px">${b('ref','Por referencia')}${b('tipo','¿Qué has hecho?')}${b('buscar','Catálogo')}</div>`;
+   <div style="display:flex;gap:6px;margin-bottom:14px">${b('ref','Por referencia')}${b('tipo','¿Qué has hecho?')}<!-- Catálogo oculto de momento (01/12, Gustavo); codvBuscar y CODV_CATALOGO siguen aquí --></div>`;
   if(CODV.vista==='tipo') h+=codvTipos();
   else if(CODV.vista==='ref') h+=codvCodigos();
   else h+=codvBuscar();
@@ -8715,7 +8715,7 @@ function codvCodigos(){
   const q=CODV.r.trim().toUpperCase().replace(/\s+/g,' ');
   // Con búsqueda se miran los dos paneles (cada referencia es de uno); sin búsqueda, el panel elegido
   const lista=CODV_EQUIPOS.filter(e=>q ? (e.refs.some(r=>r.includes(q))||e.n.toUpperCase().includes(q)) : e.p===CODV.panel);
-  if(!lista.length) return h+`<div style="font-size:.76rem;color:var(--muted)">No hay ninguna oferta del técnico con «${codvEsc(CODV.r)}». Prueba en «Catálogo».</div>`;
+  if(!lista.length) return h+`<div style="font-size:.76rem;color:var(--muted)">No hay ninguna oferta del técnico con «${codvEsc(CODV.r)}».</div>`;
   if(!q) h+=`<div style="font-size:.7rem;color:var(--muted);margin-bottom:8px">Escribe la referencia del material que has puesto y te sale con qué código venderlo según el precio. Ahora se ven todos:</div>`;
   h+=lista.map(e=>{
     const ops=e.o;
