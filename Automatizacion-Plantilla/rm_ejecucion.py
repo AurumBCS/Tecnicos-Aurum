@@ -77,7 +77,7 @@ def revisar(ficha):
     disp = [l for l in lin if l["item"] not in PILAS and l["item"] not in SIMS]
     cambia_disp = [l for l in disp if l["res"] in ("SUST", "MONT", "AMPL", "MONU") and l["item"] not in BATERIA_CENTRAL]
     actua_disp = cambia_disp + [l for l in disp if l["res"] in ("DESM", "DESU", "REUB")]
-    a4 = [l for l in lin if (l["res"] == "AMPL" and PACK_4PRO.match(l["item"])) or l["item"] == "F049"]
+    a4 = [l for l in lin if (l["res"] == "AMPL" and PACK_4PRO.match(l["item"])) or (l["item"] == "F049" and l["res"] in ("AMPL", "MONT", "SUST"))]  # REUB de la 4PRO que ya tiene no es pasar a 4PRO (01/12)
     hay_reub = any(l["res"].startswith("REUB") for l in lin) or "reubic" in obs
     sustituye_obs = bool(re.search(r"sustitu\w* (?!(las |de )?(pila|bateri))|se cambia (el |la )?(detector|magnetico|sirena|foto|teclado|tag|dispositivo|perimetral|humo|central)", obs))
     n_pilas = sum(1 for l in lin if l["item"] in PILAS and l["res"] == "SUST")   # las AMPL de pilas son de lo ampliado

@@ -136,7 +136,7 @@ def revisar(ficha):
 
     # ── referencias que no tocan ──
     for l in lin:
-        if l["item"] in VIEJAS and l["res"] not in ("DESM", "DESU", "MONU"):
+        if l["item"] in VIEJAS and l["res"] not in ("DESM", "DESU", "MONU", "REUB", "REVI", "REPA"):  # reubicar/revisar el que ya tiene vale (01/12)
             mal("referencia", f"{l['res']} de {l['item']}: {VIEJAS[l['item']]}.")
 
     # ── misma referencia montada y desmontada: es una SUST ──
