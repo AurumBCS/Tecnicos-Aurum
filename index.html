@@ -551,6 +551,7 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
         <div style="color:var(--muted);font-size:.7rem;margin-top:2px">Ábrelo desde tu móvil de trabajo para mandar los WhatsApp de mañana</div>
       </div>
     </div>
+    <div id="ventasMain"></div>
     <div id="prodMain"></div>
     <div id="bannerCodVenta" onclick="abrirCodVenta()" style="cursor:pointer;display:flex;
          background:rgba(201,168,76,.1);border:1px solid rgba(201,168,76,.3);border-radius:12px;
@@ -1783,6 +1784,7 @@ function renderMain(tec, returnToEquipo=false){
   renderMananaCard(tec.id,'mananaMain','mainPanel');
   if(!RUTA_SUG) loadRutaSugerencias().then(()=>{ if(CURRENT_TEC && CURRENT_TEC.id===tec.id) renderMananaCard(tec.id,'mananaMain','mainPanel'); });
   try{ PROD.off=0; renderProdMes('prodMain',{mat:tec.id}); }catch(e){}
+  try{ VD.d=null; VD.edit=null; renderVentasMias('ventasMain'); }catch(e){}
   // Reintento garantizado tras cargar docs
   const _tecId = tec.id;
   if(!DOCS_DATA.length){
@@ -4950,7 +4952,8 @@ function prodVentasHtml(t, d, c, contId, q){
       <div id="pvMsg" style="font-size:.68rem;color:var(--muted);margin-top:4px">${xd?`Ese día: ${xd.n} ${xd.n===1?'visita':'visitas'}, ${prodN(c.vEq(vd))} ${c.vEq(vd)===1?'venta':'ventas'} (${prodN(c.vEq(vd)/xd.n*100)} %).`:'Apunta cuántas ventas hiciste ese día.'}</div>` : '';
   return `<div style="border-top:1px solid var(--border);margin-top:12px;padding-top:10px">
     <div style="font-size:.7rem;color:var(--gold2);font-weight:800;text-transform:uppercase;letter-spacing:.05em">🛒 Ventas y conversión</div>
-    <div style="font-size:.78rem;margin-top:6px;line-height:1.45">${texto}</div>${form}</div>`;
+    <div style="font-size:.78rem;margin-top:6px;line-height:1.45">${texto}</div>${form}
+    ${propio?'<div style="font-size:.64rem;color:var(--muted);margin-top:4px">Tus ventas se registran solas desde la codificación (arriba). Los días que tienen alguna cuentan esas en vez de lo apuntado aquí.</div>':''}</div>`;
 }
 async function prodGuardarVentas(dia, contId, q){
   const v = k => parseInt((document.getElementById('pv'+k)||{}).value,10)||0;
@@ -4962,6 +4965,125 @@ async function prodGuardarVentas(dia, contId, q){
     PROD.diaVen = dia; Object.keys(PROD.cache).forEach(k=>delete PROD.cache[k]);
     renderProdMes(contId, q);
   }catch(e){ if(msg) msg.textContent='No se pudo guardar: '+e.message; }
+}
+// ── Ventas detectadas en la codificación de Oracle (03/12/2026) ──
+// La Lambda lee la ficha de cada mantenimiento completado y, si hay ampliaciones de venta, avisa al técnico.
+// Se registran solas en REG_VENTAS (como el Form); aquí el técnico solo las corrige si algo no cuadra (equipos, pago,
+// importe...). Mantenimiento, instalación, matrícula, fecha y panel van fijos. La conversión del mes sale de estas ventas.
+const VD = {d:null, abierto:null, edit:null, cargando:false, diaAbierto:''};
+const VD_URL = t => CUMPH_EXEC + '?type=' + t + '&token=' + APP_TOKEN;
+function vdEsMio(){ return USUARIO_TRACK_ID && CUMPH_DNI && CURRENT_TEC && String(CURRENT_TEC.id).toUpperCase()===String(USUARIO_TRACK_ID).toUpperCase(); }
+async function renderVentasMias(contId, recargar){
+  const el = document.getElementById(contId); if(!el) return;
+  if(!vdEsMio()){ el.innerHTML=''; return; }
+  if(!VD.d || recargar){
+    if(VD.cargando) return; VD.cargando = true;
+    try{
+      const r = await fetch(VD_URL('ventas-mias'), {method:'POST', headers:{'Content-Type':'text/plain'},
+        body: JSON.stringify({mat: USUARIO_TRACK_ID, dni: CUMPH_DNI})});
+      const j = await r.json(); if(!j.ok) throw new Error(j.error);
+      VD.d = j;
+    }catch(e){ VD.cargando=false; el.innerHTML=''; return; }
+    VD.cargando = false;
+  }
+  vdPintar(contId);
+}
+function vdCat(ref){ return (VD.d.catalogo||[]).find(x=>x.ref===ref) || {ref, desc:'', cuota:0}; }
+function vdDia(d){ return ['dom','lun','mar','mié','jue','vie','sáb'][new Date(d+'T12:00:00').getDay()]+' '+Number(d.slice(8))+'/'+Number(d.slice(5,7)); }
+function vdLinea(x){ const c=vdCat(x.ref); return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:.8rem;padding:2px 0"><span><b>${cumphEsc(x.ref)}</b> ×${x.cant}${c.desc?` <span style="color:var(--muted);font-size:.72rem">${cumphEsc(c.desc.replace(/^1 /,''))}</span>`:''}</span><span style="color:var(--muted);white-space:nowrap">${c.cuota?prodN(c.cuota)+' €/mes':''}</span></div>`; }
+function vdNuevoEdit(v){
+  const f = v.final || {};
+  return {n:v.n, items:JSON.parse(JSON.stringify((f.items&&f.items.length?f.items:v.items)||[])), forma:f.forma||'CUOTA FIJA',
+    insitu:f.insitu||'SI', vap:f.vap||'NO', doc:f.doc||'NO', importe:'', equipos: v.estado!=='PENDIENTE' || !v.items.length};
+}
+function vdPintar(contId){
+  const el = document.getElementById(contId); if(!el || !VD.d) return;
+  const vs = VD.d.ventas||[];
+  const pend = vs.filter(v=>v.estado==='PENDIENTE'), conf = vs.filter(v=>v.estado==='CONFIRMADA');
+  const otros = vs.filter(v=>(v.estado==='SIN VENTA' || v.estado==='NO VENTA') && v.editable);
+  const btn = (bg,col) => `padding:9px 10px;border-radius:8px;border:${bg==='none'?'1px solid var(--border2)':'none'};background:${bg==='none'?'var(--s2)':bg};color:${col};font-weight:800;font-size:.74rem;cursor:pointer`;
+  const chip = (k, val, txt) => { const on = VD.edit[k]==='SI'; return `<button onclick="VD.edit.${k}='${on?'NO':'SI'}';vdPintar('${contId}')" style="padding:5px 8px;border-radius:14px;font-size:.68rem;border:1px solid ${on?'var(--green)':'var(--border2)'};background:${on?'rgba(61,170,110,.15)':'var(--s2)'};color:${on?'var(--green)':'var(--muted)'}">${txt}: ${on?'Sí':'No'}</button>`; };
+  const tarjeta = v => {
+    const abierto = VD.edit && VD.edit.n===v.n;
+    const cab = `<div style="font-size:.72rem;color:var(--muted)">Mto <b style="color:var(--text)">${cumphEsc(v.n)}</b> · Inst. ${cumphEsc(v.inst||'—')} · ${vdDia(v.dia)}${v.panel?' · '+cumphEsc(v.panel):''}</div>`;
+    if(!abierto){
+      const items = (v.final&&v.final.items&&v.final.items.length) ? v.final.items : v.items;
+      const acciones = v.estado==='PENDIENTE'
+        ? `<div style="display:flex;gap:6px;margin-top:8px"><button onclick="vdConforme('${v.n}','${contId}')" style="flex:1;${btn('var(--green)','#fff')}">✅ Conforme</button><button onclick="vdAbrir('${v.n}','${contId}',true)" style="flex:1;${btn('none','var(--text)')}">✏️ Editar equipos</button></div>
+           <div style="font-size:.64rem;color:var(--muted);margin-top:4px">Conforme = venta en el momento, cuota fija, sin VAP ni documentación manual. Si no es así, pulsa Editar.</div>`
+        : v.editable ? `<div style="margin-top:6px"><button onclick="vdAbrir('${v.n}','${contId}',false)" style="${btn('none','var(--text)')}">✏️ Corregir</button></div>` : '';
+      const extra = v.final ? `<div style="font-size:.66rem;color:var(--muted);margin-top:2px">${cumphEsc(v.final.forma)} · ${prodN(v.final.importe)} € · en el momento: ${v.final.insitu==='SI'?'sí':'no'}${v.final.vap==='SI'?' · VAP':''}${v.final.doc==='SI'?' · doc. manual':''}</div>` : '';
+      return `<div style="background:var(--s1);border:1px solid var(--border2);border-radius:10px;padding:9px 10px;margin-top:8px">${cab}<div style="margin-top:4px">${items.map(vdLinea).join('')}</div>${extra}${acciones}</div>`;
+    }
+    const e = VD.edit;
+    const cat = (VD.d.catalogo||[]).filter(c=>!v.panel || c.panel==='AMBOS' || c.panel===v.panel);
+    const filas = e.items.map((x,i)=>`<div style="display:flex;align-items:center;gap:6px;padding:3px 0;font-size:.78rem">
+        <span style="flex:1"><b>${cumphEsc(x.ref)}</b> <span style="color:var(--muted);font-size:.68rem">${cumphEsc(vdCat(x.ref).desc.replace(/^1 /,''))}</span></span>
+        <button onclick="vdCant(${i},-1,'${contId}')" style="${btn('none','var(--text)')};padding:4px 10px">−</button><b>${x.cant}</b>
+        <button onclick="vdCant(${i},1,'${contId}')" style="${btn('none','var(--text)')};padding:4px 10px">+</button></div>`).join('')
+      || '<div style="font-size:.74rem;color:var(--muted);padding:4px 0">Sin equipos: no hay venta.</div>';
+    const total = e.items.reduce((s,x)=>s+vdCat(x.ref).cuota*20*x.cant,0);
+    return `<div style="background:var(--s1);border:1px solid var(--gold3);border-radius:10px;padding:9px 10px;margin-top:8px">${cab}
+      <div style="margin-top:6px">${filas}</div>
+      <select onchange="vdAnadir(this.value,'${contId}')" style="width:100%;margin-top:6px;padding:8px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;color:var(--gold2);font-size:.74rem">
+        <option value="">＋ Añadir equipo…</option>${cat.map(c=>`<option value="${cumphEsc(c.ref)}">${cumphEsc(c.ref)} · ${cumphEsc(c.desc.replace(/^1 /,''))} · ${prodN(c.cuota)} €</option>`).join('')}</select>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${chip('insitu','','En el momento')}${chip('vap','','VAP')}${chip('doc','','Doc. manual')}</div>
+      <div style="display:flex;gap:6px;margin-top:8px;align-items:center">
+        <select onchange="VD.edit.forma=this.value" style="flex:1.4;padding:8px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-size:.72rem">${(VD.d.formas||['CUOTA FIJA']).map(f=>`<option${f===e.forma?' selected':''}>${f}</option>`).join('')}</select>
+        <input type="number" inputmode="decimal" placeholder="${prodN(total)} €" value="${e.importe}" oninput="VD.edit.importe=this.value" title="Importe sin IVA" style="flex:1;padding:8px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-size:.74rem;box-sizing:border-box;min-width:0"></div>
+      <div style="font-size:.62rem;color:var(--muted);margin-top:3px">Importe sin IVA: si lo dejas vacío se calcula (${prodN(total)} €).</div>
+      <div style="display:flex;gap:6px;margin-top:8px"><button onclick="vdGuardar('${contId}')" style="flex:1;${btn('var(--gold3)','#111')}">Guardar</button><button onclick="VD.edit=null;vdPintar('${contId}')" style="${btn('none','var(--muted)')}">Cancelar</button></div>
+      <div id="vdMsg" style="font-size:.68rem;color:var(--muted);margin-top:4px"></div></div>`;
+  };
+  const anadir = otros.length ? `<select onchange="if(this.value)vdAbrir(this.value,'${contId}',true)" style="width:100%;margin-top:8px;padding:8px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;color:var(--muted);font-size:.72rem">
+      <option value="">¿Vendiste algo que no está codificado? Elige el mantenimiento…</option>${otros.map(v=>`<option value="${v.n}">${vdDia(v.dia)} · Mto ${v.n}</option>`).join('')}</select>` : '';
+  const abiertoOtro = VD.edit && otros.find(v=>v.n===VD.edit.n);
+  if(!pend.length && !conf.length && !abiertoOtro){ el.innerHTML = anadir ? `<div style="margin:10px 0">${anadir}</div>` : ''; return; }
+  el.innerHTML = `<div style="background:rgba(61,170,110,.06);border:1px solid ${pend.length?'var(--green)':'var(--border2)'};border-radius:12px;padding:10px 12px;margin:10px 0">
+    <div style="font-size:.74rem;color:var(--gold2);font-weight:800;text-transform:uppercase;letter-spacing:.05em">🛒 ${pend.length?`Ventas por confirmar (${pend.length})`:'Tus ventas registradas'}</div>
+    ${pend.length?'<div style="font-size:.7rem;color:var(--muted);margin-top:2px">Sacadas de tu codificación. Ya no hace falta el Form.</div>':''}
+    ${pend.map(tarjeta).join('')}${abiertoOtro?tarjeta(abiertoOtro):''}
+    ${conf.length?vdRegistro(conf, tarjeta):''}
+    ${anadir}</div>`;
+}
+// Registro del mes en curso por días: cuántas ventas, cuánto valen para la conversión (0+3 = 0,5 · 0+5 = 0,8 · 0+7 y contado = 1) e importe
+function vdRegistro(conf, tarjeta){
+  const mes = prodHoy().slice(0,7), nomMes = PROD_MESES[Number(mes.slice(5))-1];
+  const val = v => { const x=(v.final&&v.final.v)||[0,0,0]; return 0.5*x[0]+0.8*x[1]+x[2]; };
+  const uds = v => ((v.final&&v.final.items)||v.items).reduce((s,x)=>s+x.cant,0);
+  const delMes = conf.filter(v=>v.dia.slice(0,7)===mes);
+  const tot = delMes.reduce((s,v)=>s+val(v),0), eur = delMes.reduce((s,v)=>s+((v.final&&v.final.importe)||0),0);
+  const dias = [...new Set(conf.map(v=>v.dia))].sort().reverse();
+  const hoyAbierto = VD.diaAbierto || dias[0];
+  return `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
+    <div style="font-size:.74rem">Registro de ${nomMes}: <b>${delMes.length}</b> ${delMes.length===1?'mantenimiento':'mantenimientos'} con venta · <b>${prodN(tot)}</b> para la conversión · ${prodN(eur)} €</div>
+    <div style="font-size:.64rem;color:var(--muted);margin-top:2px">Se apuntan solas desde tu codificación. Puedes corregir las de los últimos 7 días.</div>
+    ${dias.map(d=>{ const del=conf.filter(v=>v.dia===d), t=del.reduce((s,v)=>s+val(v),0), u=del.reduce((s,v)=>s+uds(v),0);
+      return `<details style="margin-top:6px"${d===hoyAbierto?' open':''} ontoggle="if(this.open)VD.diaAbierto='${d}'"><summary style="font-size:.74rem;cursor:pointer;display:flex;justify-content:space-between"><span style="text-transform:capitalize">${vdDia(d)}${d.slice(0,7)!==mes?' (mes pasado)':''}</span><span style="color:var(--muted)">${del.length} ${del.length===1?'venta':'ventas'} · ${u} ${u===1?'equipo':'equipos'} · <b style="color:var(--green)">${prodN(t)}</b></span></summary>${del.map(tarjeta).join('')}</details>`; }).join('')}
+  </div>`;
+}
+function vdAbrir(n, contId, equipos){ const v=(VD.d.ventas||[]).find(x=>x.n===n); if(!v) return; VD.edit=vdNuevoEdit(v); vdPintar(contId); }
+function vdCant(i, d, contId){ const x=VD.edit.items[i]; x.cant=Math.max(0,Math.min(20,x.cant+d)); if(!x.cant) VD.edit.items.splice(i,1); vdPintar(contId); }
+function vdAnadir(ref, contId){ if(!ref) return; const x=VD.edit.items.find(y=>y.ref===ref); if(x) x.cant++; else VD.edit.items.push({ref, cant:1}); vdPintar(contId); }
+async function vdEnviar(datos){
+  const r = await fetch(VD_URL('venta-confirmar'), {method:'POST', headers:{'Content-Type':'text/plain'},
+    body: JSON.stringify(Object.assign({mat: USUARIO_TRACK_ID, dni: CUMPH_DNI}, datos))});
+  const j = await r.json(); if(!j.ok) throw new Error(j.error||'no guardado');
+  Object.keys(PROD.cache).forEach(k=>delete PROD.cache[k]);
+}
+async function vdConforme(n, contId){
+  const v=(VD.d.ventas||[]).find(x=>x.n===n); if(!v) return;
+  try{ await vdEnviar({n, items:v.items, forma:'CUOTA FIJA', insitu:'SI', vap:'NO', doc:'NO'}); }
+  catch(e){ alert('No se pudo guardar: '+e.message); return; }
+  VD.edit=null; await renderVentasMias(contId, true);
+  try{ renderProdMes('prodMain',{mat:USUARIO_TRACK_ID}); }catch(e){}
+}
+async function vdGuardar(contId){
+  const e=VD.edit, msg=document.getElementById('vdMsg'); if(msg) msg.textContent='Guardando…';
+  try{ await vdEnviar({n:e.n, items:e.items, forma:e.forma, insitu:e.insitu, vap:e.vap, doc:e.doc, importe:e.importe}); }
+  catch(err){ if(msg) msg.textContent='No se pudo guardar: '+err.message; return; }
+  VD.edit=null; await renderVentasMias(contId, true);
+  try{ renderProdMes('prodMain',{mat:USUARIO_TRACK_ID}); }catch(err){}
 }
 const SCRIPT_URL_AGENDA_CONTACTO = () => CUMPH_EXEC + '?type=agenda-contacto&token=' + APP_TOKEN;
 

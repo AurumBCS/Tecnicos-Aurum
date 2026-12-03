@@ -26,6 +26,8 @@ Evento esperado (lo manda el "Input" de cada regla de EventBridge Scheduler):
                                   (+ "dia": "AAAA-MM-DD" para recalcular un día pasado a mano)
   {"tarea": "agenda_vivo"} -> L-V cada 20 min de 8:10 a 18:50 (sábado de 8:10 a 14:50): estados de los mantenimientos de hoy en la
                                   consola de Oracle para los avisos del "Cumplimiento de hoy" del JE (ver agenda_vivo.py)
+  {"tarea": "ventas_resumen"} -> L-S a las 19:00: push a cada técnico con sus ventas registradas hoy (ver ventas_vivo.py;
+                                  sin Oracle; + "dia": "AAAA-MM-DD" para mandarlo de otro día a mano)
   {"tarea": "upselling_envio"} -> SIN horario: envia al Microsoft Form los lotes de Upselling aprobados en
                                   la app (ver forms_upselling.py). Lo arranca la URL de funcion (ver _desde_url).
 (El correo de la mañana con capturas a Mercedes se retiro el 2026-10-16.)
@@ -167,6 +169,9 @@ def handler(event, context):
         import agenda_vivo
 
         _correr(lambda: agenda_vivo.main(cierre=bool(event.get("cierre")), dia=event.get("dia")), "agenda_vivo")
+    elif tarea == "ventas_resumen":
+        import ventas_vivo
+        _correr(lambda: ventas_vivo.resumen(event.get("dia")), "ventas_resumen")
     elif tarea == "upselling_envio":
         # Envia al Microsoft Form UPSELLING el lote aprobado en la app, fila a fila.
         import forms_upselling
