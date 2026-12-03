@@ -212,8 +212,10 @@ def _secciones(g, b, p):
     ]
 
 
-def generar(rutas, cuadrante, carpeta, hoy):
-    """rutas = {"D": borrador, "C": completado, "P": pendiente}. Devuelve (Excel general, carpeta correos, resumen)."""
+def generar(rutas, cuadrante, carpeta, hoy, desaparecidas=None):
+    """rutas = {"D": borrador, "C": completado, "P": pendiente}. Devuelve (Excel general, carpeta correos, resumen).
+    desaparecidas: DataFrame de devoluciones_seguimiento (salieron hoy de recibo pendiente sin completarse)."""
+    desap = desaparecidas if desaparecidas is not None else pd.DataFrame(columns=["JDE"])
     borr, comp, pend = (leer_devoluciones(rutas[k]) for k in "DCP")
     activos, nombres = leer_cuadrante(cuadrante)
     df, borradores, pendientes, fuera = calcular(borr, comp, pend, activos, hoy)
@@ -248,11 +250,22 @@ def generar(rutas, cuadrante, carpeta, hoy):
         escribir(wbj.active, g.drop(columns="JDE"), f"Jefe de equipo: {nombre} ({jde})", hoy)
         escribir(wbj.create_sheet("Borradores"), b.drop(columns="JDE"), "Borradores sin enviar", hoy)
         escribir(wbj.create_sheet("Recibo pendiente"), p.drop(columns="JDE"), "Recibo pendiente en almacén", hoy)
+        x = desap[desap.JDE == jde]
+        if len(x):
+            escribir(wbj.create_sheet("Desaparecidas", 1), x.drop(columns="JDE"),
+                     "Desaparecidas de recibo pendiente sin pasar a completado (no procesadas)", hoy,
+                     nota="Revisa con el técnico si el material llegó al almacén y si hay que volver a hacer la devolución.")
         ruta = os.path.join(dir_correos, archivo)
         wbj.save(ruta)
 
         bloques, cajas = [], []
-        for titulo, corto, fondo, borde, sub, cols in _secciones(g, b, p):
+        secciones = _secciones(g, b, p)
+        if len(x):
+            secciones.insert(0, ("Desaparecidas de recibo pendiente sin pasar a completado (no procesadas)", "Desaparecidas",
+                                 "#FDECEA", "#8E1B10", x,
+                                 [("Devolución", lambda t: t["Devolución"]), ("Creada", lambda t: _fmt(t["Creada"])),
+                                  ("Días en recibo pendiente", lambda t: str(t["Días en recibo pendiente"]))]))
+        for titulo, corto, fondo, borde, sub, cols in secciones:
             cajas.append(f'<td align="center" style="padding:8px 4px;background:{fondo};border-top:3px solid {borde}">'
                          f'<div style="font-size:22px;font-weight:bold;color:{borde}">{len(sub)}</div>'
                          f'<div style="font-size:11px;color:#555">{_html.escape(corto)}</div></td>')
@@ -263,7 +276,12 @@ def generar(rutas, cuadrante, carpeta, hoy):
 <p style="font-size:14px">Te paso el control de devoluciones al almacén de tu equipo a fecha <b>{hoy:%d/%m/%Y}</b>.
 Cada técnico debe hacer <b>{OBJETIVO_MES} devoluciones al mes</b>. Con más de {AVISO_DIAS} días sin devolver hay que
 organizarla, y con más de {GRAVE_DIAS} días hay que hacerla ya. Los borradores sin enviar hay que completarlos en digital,
-o borrarlos y crear otro cuando toque.</p>
+o borrarlos y crear otro cuando toque.</p>"""
+        if len(x):
+            cuerpo += f"""<p style="font-size:14px;color:#8E1B10"><b>Atención:</b> {len(x)} devolución(es) de tu equipo estaban en recibo
+pendiente y han desaparecido sin pasar a completado, es decir, el almacén no las ha procesado. Revisa con el técnico si el
+material llegó y, si no, que vuelva a hacer la devolución.</p>"""
+        cuerpo += f"""
 <table role="presentation" width="100%" cellpadding="0" cellspacing="4" style="margin:10px 0"><tr>{''.join(cajas)}</tr></table>
 {''.join(bloques)}
 <p style="font-size:14px;margin-top:20px">Te adjunto el Excel con el detalle completo. Avísame si algún dato no cuadra.</p>
