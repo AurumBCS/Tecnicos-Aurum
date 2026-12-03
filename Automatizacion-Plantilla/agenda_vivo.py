@@ -345,7 +345,10 @@ def produccion(csvs):
     return prod
 
 
-def main():
+def main(cierre=False, dia=None):
+    """cierre=True (pasada de las 22:00, 03/12/2026): solo recuenta la producción del día, para que cuenten
+    los mantenimientos que se cierran después de la última pasada de las 18:50 (338399 cerró el 7.º a las 19:38).
+    No sube estados, ni manda avisos, ni toca la hoja de Anna. Con dia="AAAA-MM-DD" recalcula ese día (a mano)."""
     from playwright.sync_api import sync_playwright
 
     import consola_sso
@@ -354,10 +357,18 @@ def main():
     ahora = datetime.now(TZ)
     # Sábado (Gustavo, 19/11/2026): también, de 8:10 a 14:50 (el horario más común es de 9 a 14)
     sabado = ahora.weekday() == 5
-    if ahora.weekday() == 6 or not (8 <= ahora.hour < (15 if sabado else 19)):
+    if cierre and dia:
+        import re
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(dia)):
+            raise ValueError(f"dia no valido: {dia}")
+    elif cierre:
+        if ahora.weekday() == 6 or not (19 <= ahora.hour < 24):
+            print(f"[vivo] cierre fuera de horario ({ahora:%a %H:%M}): no se hace nada")
+            return
+    elif ahora.weekday() == 6 or not (8 <= ahora.hour < (15 if sabado else 19)):
         print(f"[vivo] fuera de horario ({ahora:%a %H:%M}): no se hace nada")
         return
-    hoy = ahora.date().isoformat()
+    hoy = str(dia) if (cierre and dia) else ahora.date().isoformat()
     # Entrada nueva en cada pasada y "Cerrar sesión" al acabar (16/11/2026). La sesion guardada en S3 nunca
     # llego a funcionar (sin permiso en el bucket) y Oracle tampoco acepta una sesion copiada a otro navegador:
     # cada pasada abria una sesion nueva y la dejaba abierta, 33 al dia, y Oracle (3 por usuario) echaba a las
@@ -378,6 +389,11 @@ def main():
     if len(csvs) < 10 or len(est) < (20 if sabado else 100):   # el sábado hay muchos menos
         raise RuntimeError(f"descarga incompleta de la consola: {len(csvs)} grupos, {len(est)} mantenimientos")
     hora = datetime.now(TZ).strftime("%H:%M")
+    if cierre:
+        prod = produccion(csvs)
+        r = _post("produccion-dia", {"key": _clave(), "dia": hoy, "hora": hora, "prod": prod})
+        print(f"[vivo] cierre {hoy} {hora}: producción de {r.get('guardados')} técnicos con completados")
+        return
     res = _post("agenda-vivo", {"key": _clave(), "dia": hoy, "hora": hora, "estados": est})
     print(f"[vivo] {hoy} {hora}: {res.get('guardados')} estados subidos")
     try:
