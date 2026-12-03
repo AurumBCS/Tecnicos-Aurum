@@ -348,7 +348,7 @@ def produccion(csvs):
 def main(cierre=False, dia=None):
     """cierre=True (pasada de las 22:00, 03/12/2026): solo recuenta la producción del día, para que cuenten
     los mantenimientos que se cierran después de la última pasada de las 18:50 (338399 cerró el 7.º a las 19:38).
-    No sube estados, ni manda avisos, ni toca la hoja de Anna. Con dia="AAAA-MM-DD" recalcula ese día (a mano)."""
+    No sube estados, ni manda avisos, ni toca la hoja de Anna (sí detecta las ventas de los que cerraron tarde, sin aviso). Con dia="AAAA-MM-DD" recalcula ese día (a mano)."""
     from playwright.sync_api import sync_playwright
 
     import consola_sso
@@ -374,6 +374,7 @@ def main(cierre=False, dia=None):
     # cada pasada abria una sesion nueva y la dejaba abierta, 33 al dia, y Oracle (3 por usuario) echaba a las
     # tareas del Mac a mitad de lectura.
     correo, clave = consola_sso.leer_credenciales_sso()
+    avisos_venta = []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, args=LAUNCH_ARGS)
         page = None
@@ -381,6 +382,12 @@ def main(cierre=False, dia=None):
             page = browser.new_context(viewport={"width": 1600, "height": 1000}).new_page()
             consola_sso.entrar_a_consola(page, correo, clave)
             csvs = consola_sso.descargar_csv_grupos(page, hoy)
+            # Ventas en la codificación de los completados nuevos (03/12/2026), con la misma sesión de Oracle
+            try:
+                import ventas_vivo
+                avisos_venta = ventas_vivo.detectar(page, csvs, hoy, _post, _clave(), _filas)
+            except Exception as e:
+                print(f"[vivo] ventas no detectadas: {type(e).__name__}: {e}")
         finally:
             if page is not None:
                 consola_sso.cerrar_sesion(page)
@@ -403,7 +410,7 @@ def main(cierre=False, dia=None):
     except Exception as e:
         print(f"[vivo] producción no subida: {type(e).__name__}: {e}")
     try:
-        lista = avisos(csvs, cuadrante(), sugerencias_rm(hoy), ahora)
+        lista = avisos(csvs, cuadrante(), sugerencias_rm(hoy), ahora) + avisos_venta
         r = enviar_avisos(lista)
         print(f"[vivo] avisos: {len(lista)} posibles; {r.get('entregados', 0)} entregados, "
               f"{r.get('repetidos', 0)} ya avisados, {r.get('sinAparato', 0)} sin avisos activados"
