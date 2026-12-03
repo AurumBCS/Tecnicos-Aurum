@@ -107,16 +107,41 @@ def main(respaldo=False):
                      _entrada() + f"{que_rec}.\n\n" + ("\n".join(lin_rec) or "Ningún jefe con material pendiente de recibir.")
                      + f"\n\nResumen:\n{r_rec[:3000]}\n\nAdjunto el Excel general.", adjunto=Path(g_rec))
 
-        general, dir_correos, resumen = devoluciones_por_jefe.generar(rutas, cuadrante, carpeta, ahora.date())
+        # Seguimiento de recibo pendiente: completadas, vueltas a borrador y desaparecidas (03/12/2026).
+        # Va antes del informe para que cada JE vea las desaparecidas de su equipo. Si falla, no para el control.
+        seg_txt, seg_tabla, seg_desap, seg_des = "", None, None, 0
+        try:
+            import devoluciones_seguimiento
+            seg_txt, seg_tabla, seg_desap = devoluciones_seguimiento.hacer(rutas, filas, cuadrante, ahora.date())
+            seg_des = len(seg_desap)
+        except Exception as e:
+            registrar_error("devoluciones_seguimiento", str(e))
+            seg_txt = f"Seguimiento de recibo pendiente: no se pudo hacer hoy ({type(e).__name__}: {e})."
+
+        general, dir_correos, resumen = devoluciones_por_jefe.generar(rutas, cuadrante, carpeta, ahora.date(),
+                                                                      desaparecidas=seg_desap)
         print(resumen)
+        try:
+            from openpyxl import load_workbook
+            if seg_tabla is not None and not seg_tabla.empty:
+                wb = load_workbook(general)
+                devoluciones_por_jefe.escribir(
+                    wb.create_sheet("Seguimiento pendientes", 1), seg_tabla,
+                    "Seguimiento de recibo pendiente: desaparecidas, pendientes y cerradas en los últimos 30 días",
+                    ahora.date(), nota="Desaparecida = salió de recibo pendiente sin pasar a completado (no procesada).")
+                wb.save(general)
+        except Exception as e:
+            registrar_error("devoluciones_seguimiento", f"hoja del Excel: {e}")
 
         res, lineas = mandar_correos(Path(dir_correos), modo, hoy, TIPO)
         errores = sum(1 for x in res["resultado"] if not x["ok"])
         que = {"borradores": "Borradores creados en Gmail (revisalos y envialos)",
                "enviar": "Correos ENVIADOS a los jefes", "prueba": "Modo prueba: no se creo ni envio nada"}[modo]
         enviar_aviso(
-            f"Devoluciones {hoy}: {que.split(' (')[0].lower()}" + (f" -- {errores} con error" if errores else ""),
+            f"Devoluciones {hoy}: {que.split(' (')[0].lower()}" + (f" -- {errores} con error" if errores else "")
+            + (f" · ⚠️ {seg_des} desaparecidas sin procesar" if seg_des else ""),
             _entrada() + f"{que}.\n\nListas descargadas: " + ", ".join(f"{k}: {v}" for k, v in filas.items()) + "\n\n"
+            + (seg_txt + "\n\n" if seg_txt else "")
             + "\n".join(lineas) + f"\n\nResumen:\n{resumen[:3000]}\n\nAdjunto el Excel general.",
             adjunto=Path(general))
         if errores:
