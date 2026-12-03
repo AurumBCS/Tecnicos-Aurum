@@ -13,7 +13,10 @@ Solo viajan números de mantenimiento e instalación, matrícula, panel y refere
 Las capturas de pantalla que haga leer_varias si algo falla se quedan en memoria y se descartan.
 """
 
-MAX_FICHAS = 40
+# Tiempo de lectura de fichas por pasada (~3,7 s por ficha en la Lambda, que corta a los 600 s):
+# de día 180 s (~45 fichas), en el cierre de las 21:00 360 s (~95; deja margen para subir la producción), que recoge lo que quedó del día.
+SEGUNDOS = {False: 180, True: 360}
+LOTE = 10
 URL_APP = "./?ventas=1"
 
 
@@ -41,16 +44,22 @@ def _lineas_venta(ficha):
     return items
 
 
-def detectar(page, csvs, hoy, post, clave, filas_de):
+def detectar(page, csvs, hoy, post, clave, filas_de, cierre=False):
     """Lee las fichas nuevas y devuelve la lista de avisos push de las ventas nuevas."""
+    import time
+
     import ofs_rm_prueba
 
     leidos = set(post("ventas-leidas", {"key": clave, "dia": hoy}).get("leidos") or [])
     nuevos = [x for x in _completados(csvs, filas_de) if x["n"] not in leidos]
-    lote = nuevos[:MAX_FICHAS]
-    errores = []
+    errores, fichas, lote = [], {}, []
+    fin = time.monotonic() + SEGUNDOS[bool(cierre)]
+    # Por lotes de 10 hasta agotar el tiempo de la pasada (lo que no da tiempo, en la siguiente).
     # Aunque no haya nuevos se llama a ventas-detectadas: en cada pasada quita los duplicados con el Form
-    fichas = ofs_rm_prueba.leer_varias(page, [x["n"] for x in lote], [], errores, hilos=1) if lote else {}
+    while len(lote) < len(nuevos) and time.monotonic() < fin:
+        trozo = nuevos[len(lote):len(lote) + LOTE]
+        fichas.update(ofs_rm_prueba.leer_varias(page, [x["n"] for x in trozo], [], errores, hilos=1))
+        lote += trozo
     filas = []
     for x in lote:
         f = fichas.get(x["n"])
