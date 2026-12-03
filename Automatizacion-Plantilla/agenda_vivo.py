@@ -385,7 +385,7 @@ def main(cierre=False, dia=None):
             # Ventas en la codificación de los completados nuevos (03/12/2026), con la misma sesión de Oracle
             try:
                 import ventas_vivo
-                avisos_venta = ventas_vivo.detectar(page, csvs, hoy, _post, _clave(), _filas)
+                avisos_venta = ventas_vivo.detectar(page, csvs, hoy, _post, _clave(), _filas, cierre=cierre)
             except Exception as e:
                 print(f"[vivo] ventas no detectadas: {type(e).__name__}: {e}")
         finally:
