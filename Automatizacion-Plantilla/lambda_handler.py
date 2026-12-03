@@ -22,6 +22,8 @@ Evento esperado (lo manda el "Input" de cada regla de EventBridge Scheduler):
   {"tarea": "ofs_rm_prueba"} -> prueba (manual): buscar mantenimientos repetidos en Oracle (ver ofs_rm_prueba.py)
   {"tarea": "rm_analizar", "mes": "Septiembre"} -> analiza las RM del mes para el dashboard de la app y se
                                   relanza sola hasta acabar (ver rm_analizar.py)
+  {"tarea": "agenda_vivo", "cierre": true} -> L-S a las 22:00: solo la producción del día (lo cerrado tras las 18:50)
+                                  (+ "dia": "AAAA-MM-DD" para recalcular un día pasado a mano)
   {"tarea": "agenda_vivo"} -> L-V cada 20 min de 8:10 a 18:50 (sábado de 8:10 a 14:50): estados de los mantenimientos de hoy en la
                                   consola de Oracle para los avisos del "Cumplimiento de hoy" del JE (ver agenda_vivo.py)
   {"tarea": "upselling_envio"} -> SIN horario: envia al Microsoft Form los lotes de Upselling aprobados en
@@ -164,7 +166,7 @@ def handler(event, context):
         # Estados en vivo de los mantenimientos de hoy (avisos de franja en la vista del JE).
         import agenda_vivo
 
-        _correr(agenda_vivo.main, "agenda_vivo")
+        _correr(lambda: agenda_vivo.main(cierre=bool(event.get("cierre")), dia=event.get("dia")), "agenda_vivo")
     elif tarea == "upselling_envio":
         # Envia al Microsoft Form UPSELLING el lote aprobado en la app, fila a fila.
         import forms_upselling
