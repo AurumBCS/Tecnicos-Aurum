@@ -406,6 +406,23 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
 #cfSab .nav{display:flex;gap:6px;align-items:center;margin-bottom:10px}
 #cfSab .nav select{flex:1}
 #cfSab .sec{font-size:.72rem;font-weight:800;color:var(--text);margin:14px 0 6px}
+#osPan{position:fixed;inset:0;z-index:290;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:14px}
+#osPan .caja{background:var(--s1);border:1px solid var(--gold3);border-radius:16px;width:100%;max-width:640px;max-height:92vh;overflow:auto;padding:16px}
+#osPan h3{margin:0;font-size:.95rem;color:var(--gold2)}
+#osPan .cab{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+#osPan .sec{font-size:.72rem;font-weight:800;color:var(--text);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.06em}
+#osPan label{display:block;font-size:.66rem;font-weight:700;color:var(--muted);margin:8px 0 3px}
+#osPan select,#osPan input,#osPan textarea{width:100%;box-sizing:border-box;padding:8px;background:var(--bg);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-family:var(--font);font-size:.8rem}
+#osPan .dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#osPan .oc{border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:.78rem}
+#osPan .oc.anu{opacity:.5;text-decoration:line-through}
+#osPan .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+#osPan .chip{padding:6px 9px;border:1px solid var(--border2);border-radius:14px;background:var(--bg);color:var(--text);font-size:.7rem;font-weight:700;cursor:pointer;font-family:var(--font)}
+#osPan .chip.on{background:var(--gold);border-color:var(--gold);color:#0a0a0a}
+#osPan .chip.no.on{background:#7a2a2a;border-color:#7a2a2a;color:#fff}
+#osPan .tec{border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:7px}
+#osPan .tec.cambio{border-color:var(--gold)}
+#osPan .msg{font-size:.75rem;margin:8px 0;padding:8px;border-radius:8px;background:var(--bg)}
 #cfSab .p{background:var(--bg);border:1px solid var(--border2);border-radius:12px;padding:9px 11px;margin-bottom:8px}
 #cfSab .p.pend{border-color:var(--orange)}
 #cfSab .p .n{font-size:.8rem;font-weight:800;color:var(--text)}
@@ -1855,11 +1872,11 @@ function renderEquipoPanel(jeId){
 
   // Agregar botones de formularios al grid
   kpiHtml += `
-    <a href="https://docs.google.com/forms/d/e/1FAIpQLSelMBOyqs5DzJmhXihRyruEruqN43qx0qrJch1k_wG0hL0hcQ/viewform" target="_blank" style="background:var(--s1);border:1px solid var(--border);border-radius:13px;padding:13px 11px 10px;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s;min-height:120px">
+    <a href="#" onclick="event.preventDefault();osOcupaciones()" style="background:var(--s1);border:1px solid var(--border);border-radius:13px;padding:13px 11px 10px;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s;min-height:120px">
       <div style="font-size:1.8rem;margin-bottom:6px">📋</div>
       <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)">Ocupaciones</div>
     </a>
-    <a href="https://docs.google.com/forms/d/e/1FAIpQLSeHWFGQrevdL_t1BsqpapxLaZjM4tYg_7mLSW4uO1CAp0ehjA/viewform" target="_blank" style="background:var(--s1);border:1px solid var(--border);border-radius:13px;padding:13px 11px 10px;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s;min-height:120px">
+    <a href="#" onclick="event.preventDefault();osSabados()" style="background:var(--s1);border:1px solid var(--border);border-radius:13px;padding:13px 11px 10px;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s;min-height:120px">
       <div style="font-size:1.8rem;margin-bottom:6px">📅</div>
       <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)">Sábados</div>
     </a>
@@ -3813,17 +3830,164 @@ function renderFormulariosJE(containerId){
 
   container.innerHTML=`
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:20px">
-      <a href="https://docs.google.com/forms/d/e/1FAIpQLSelMBOyqs5DzJmhXihRyruEruqN43qx0qrJch1k_wG0hL0hcQ/viewform" target="_blank" style="background:var(--s1);border:1px solid var(--border);border-radius:13px;padding:13px 11px 10px;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s;min-height:120px">
+      <a href="#" onclick="event.preventDefault();osOcupaciones()" style="background:var(--s1);border:1px solid var(--border);border-radius:13px;padding:13px 11px 10px;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s;min-height:120px">
         <div style="font-size:1.8rem;margin-bottom:6px">📋</div>
         <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-bottom:4px">Ocupaciones</div>
-        <div style="font-size:.6rem;color:var(--text);font-weight:600">Rellenar formulario</div>
+        <div style="font-size:.6rem;color:var(--text);font-weight:600">Abrir</div>
       </a>
-      <a href="https://docs.google.com/forms/d/e/1FAIpQLSeHWFGQrevdL_t1BsqpapxLaZjM4tYg_7mLSW4uO1CAp0ehjA/viewform" target="_blank" style="background:var(--s1);border:1px solid var(--border);border-radius:13px;padding:13px 11px 10px;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s;min-height:120px">
+      <a href="#" onclick="event.preventDefault();osSabados()" style="background:var(--s1);border:1px solid var(--border);border-radius:13px;padding:13px 11px 10px;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s;min-height:120px">
         <div style="font-size:1.8rem;margin-bottom:6px">📅</div>
         <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-bottom:4px">Sábados</div>
-        <div style="font-size:.6rem;color:var(--text);font-weight:600">Rellenar formulario</div>
+        <div style="font-size:.6rem;color:var(--text);font-weight:600">Abrir</div>
       </a>
     </div>`;
+}
+
+// ══════════════════════════════════════════════
+//  OCUPACIONES Y SÁBADOS DEL EQUIPO (JE) — sustituyen a los formularios (03/12/2026)
+//  Escriben en las Líneas de Comunicación con el mismo formato que los formularios.
+// ══════════════════════════════════════════════
+const OS={oc:null, sab:null, edit:null, cambios:{}};
+const OS_GRUPOS=[['VAC','Vacaciones y libres'],['AUS','Ausencias y permisos'],['BM','Bajas médicas'],['FOR','Formación y reuniones'],
+  ['OCU','Ocupaciones'],['DES','Desplazado'],['AS','Sábados y ampliaciones'],['AE','Altas y bajas'],['BE','Altas y bajas'],['OTR','Otro motivo']];
+const OS_HORAS=(()=>{const h=[];for(let m=8*60;m<=21*60;m+=30)h.push(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));return h;})();
+function osEsc(s){ return cumphEsc(s); }
+function osFecha(d){ if(!d) return ''; const x=new Date(d+'T12:00:00'); return ['dom','lun','mar','mié','jue','vie','sáb'][x.getDay()]+' '+x.getDate()+'/'+(x.getMonth()+1); }
+function osCred(){
+  if(!CUMPH_DNI){ const d=prompt('Escribe tu DNI (o tu contraseña de la app) para continuar:'); if(!d) return null; CUMPH_DNI=d.trim(); }
+  return {mat:USUARIO_TRACK_ID, dni:CUMPH_DNI};
+}
+async function osLlamar(tipo, datos){
+  const c=osCred(); if(!c) throw new Error('Falta el DNI');
+  const r=await fetch(CUMPH_EXEC+'?type='+tipo+'&token='+APP_TOKEN,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({},c,datos||{}))});
+  const j=await r.json();
+  if(!j.ok){ if(/Sin permiso/.test(j.error||'')) CUMPH_DNI=''; throw new Error(j.error||'Error'); }
+  return j;
+}
+function osPanel(html){
+  let el=document.getElementById('osPan');
+  if(!el){ el=document.createElement('div'); el.id='osPan'; el.onclick=e=>{ if(e.target===el) osCerrar(); }; document.body.appendChild(el); }
+  const top=el.querySelector('.caja')?el.querySelector('.caja').scrollTop:0;
+  el.innerHTML='<div class="caja">'+html+'</div>'; el.querySelector('.caja').scrollTop=top;
+}
+function osCerrar(){ const el=document.getElementById('osPan'); if(el) el.remove(); OS.edit=null; }
+
+// ── Ocupaciones
+async function osOcupaciones(){
+  osPanel('<div class="cf-vacio">⏳ Cargando las ocupaciones del equipo…</div>');
+  try{ OS.oc=await osLlamar('ocupaciones-equipo'); OS.edit=null; osPintarOc(); }
+  catch(e){ osPanel(`<div class="cf-vacio">❌ ${osEsc(e.message)}</div><button class="cf-btn" style="width:100%" onclick="osCerrar()">Cerrar</button>`); }
+}
+function osPintarOc(msg){
+  const d=OS.oc, ed=OS.edit||{}, hoy=new Date().toISOString().slice(0,10);
+  const grupos=OS_GRUPOS.filter((g,i,a)=>a.findIndex(x=>x[1]===g[1])===i).map(([cod,nom])=>{
+    const cods=OS_GRUPOS.filter(x=>x[1]===nom).map(x=>x[0]);
+    const ms=d.motivos.filter(m=>cods.includes(m.cod)); if(!ms.length) return '';
+    return `<optgroup label="${osEsc(nom)}">${ms.map(m=>`<option ${ed.motivo===m.motivo?'selected':''}>${osEsc(m.motivo)}</option>`).join('')}</optgroup>`;
+  }).join('');
+  const otros=d.motivos.filter(m=>!OS_GRUPOS.some(g=>g[0]===m.cod)).map(m=>`<option ${ed.motivo===m.motivo?'selected':''}>${osEsc(m.motivo)}</option>`).join('');
+  const horas=(sel)=>OS_HORAS.map(h=>`<option ${sel===h?'selected':''}>${h}</option>`).join('');
+  const todoDia=ed.hi==='N/A'||(!ed.hi&&!OS.edit);
+  const prox=d.ocupaciones.filter(o=>!o.pasada), pas=d.ocupaciones.filter(o=>o.pasada);
+  const fila=o=>{
+    const anulada=o.anu&&o.anu<=o.ini;
+    return `<div class="oc ${anulada?'anu':''}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${osEsc(o.nombre)}</b><span style="color:var(--muted);white-space:nowrap">${osFecha(o.ini)}${o.fin&&o.fin!==o.ini?' → '+osFecha(o.fin):''}</span></div>
+      <div>${osEsc(o.motivo)}${o.hi&&o.hi!=='N/A'?' · '+osEsc(o.hi)+'–'+osEsc(o.hf):''}</div>
+      ${o.com&&o.com!==o.motivo?`<div style="color:var(--muted);font-size:.72rem">${osEsc(o.com)}</div>`:''}
+      ${o.anu&&!anulada?`<div style="color:var(--orange);font-size:.7rem">Anulada desde el ${osFecha(o.anu)}</div>`:''}
+      ${!o.pasada&&!o.anu?`<div style="display:flex;gap:6px;margin-top:6px"><button class="cf-btn" onclick="osCorregir(${o.fila})">✏️ Corregir</button><button class="cf-btn" onclick="osAnular(${o.fila})">✖ Anular</button></div>`:''}</div>`;
+  };
+  osPanel(`<div class="cab"><h3>📋 Ocupaciones del equipo</h3><button class="cf-btn" onclick="osCerrar()">Cerrar</button></div>
+    ${msg?`<div class="msg">${msg}</div>`:''}
+    <div class="sec">${OS.edit?'✏️ Corregir ocupación':'➕ Nueva ocupación'}</div>
+    <label>Técnico</label><select id="osTec" ${OS.edit?'disabled':''}><option value="">— Elige —</option>${d.equipo.map(t=>`<option value="${osEsc(t.mat)}" ${ed.mat===t.mat?'selected':''}>${osEsc(t.nombre)} · ${osEsc(t.mat)}</option>`).join('')}</select>
+    <label>Motivo</label><select id="osMot" onchange="osMotivoCambia()"><option value="">— Elige —</option>${grupos}${otros?`<optgroup label="Otros">${otros}</optgroup>`:''}</select>
+    <div class="dos"><div><label>Fecha de inicio</label><input type="date" id="osIni" value="${ed.ini||hoy}" onchange="if(document.getElementById('osFin').value<this.value)document.getElementById('osFin').value=this.value"></div>
+      <div><label>Fecha fin</label><input type="date" id="osFin" value="${ed.fin||ed.ini||hoy}"></div></div>
+    <label style="display:flex;align-items:center;gap:6px;font-size:.75rem;color:var(--text)"><input type="checkbox" id="osTodo" style="width:auto" ${todoDia?'checked':''} onchange="document.getElementById('osHoras').style.display=this.checked?'none':'grid'"> Todo el día (sin horas)</label>
+    <div class="dos" id="osHoras" style="display:${todoDia?'none':'grid'}"><div><label>Hora de inicio</label><select id="osHi">${horas(ed.hi||'09:00')}</select></div><div><label>Hora fin</label><select id="osHf">${horas(ed.hf||'18:00')}</select></div></div>
+    <label id="osComL">Comentario (opcional)</label><textarea id="osCom" rows="2" placeholder="Detalle de la ocupación">${osEsc(ed.com&&ed.com!==ed.motivo?ed.com:'')}</textarea>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="cf-btn prim" style="flex:1" id="osBtn" onclick="osGuardarOc()">${OS.edit?'Guardar corrección':'Registrar ocupación'}</button>${OS.edit?'<button class="cf-btn" onclick="OS.edit=null;osPintarOc()">Cancelar</button>':''}</div>
+    <div class="sec">Próximas y en curso (${prox.length})</div>${prox.map(fila).join('')||'<div class="cf-vacio">Sin ocupaciones próximas</div>'}
+    ${pas.length?`<details><summary class="sec" style="cursor:pointer">Últimos 15 días (${pas.length})</summary>${pas.slice().reverse().map(fila).join('')}</details>`:''}`);
+  osMotivoCambia();
+}
+function osMotivoCambia(){
+  const m=(OS.oc.motivos.find(x=>x.motivo===document.getElementById('osMot').value)||{});
+  document.getElementById('osComL').textContent=m.cod==='OTR'?'Comentario (obligatorio: explica el motivo)':'Comentario (opcional)';
+}
+function osCorregir(fila){
+  const o=OS.oc.ocupaciones.find(x=>x.fila===fila); if(!o) return;
+  OS.edit=Object.assign({},o); osPintarOc(); document.querySelector('#osPan .caja').scrollTop=0;
+}
+async function osAnular(fila){
+  const o=OS.oc.ocupaciones.find(x=>x.fila===fila); if(!o) return;
+  if(!confirm(`¿Anular "${o.motivo}" de ${o.nombre} (${osFecha(o.ini)}${o.fin!==o.ini?' → '+osFecha(o.fin):''})?`)) return;
+  try{ await osLlamar('ocupacion-guardar',{accion:'anular',fila:o.fila,tecnico:o.mat,ini0:o.ini});
+       OS.oc=await osLlamar('ocupaciones-equipo'); osPintarOc('✅ Ocupación anulada'); }
+  catch(e){ alert('No se pudo anular: '+e.message); }
+}
+async function osGuardarOc(){
+  const v=id=>document.getElementById(id).value;
+  const todo=document.getElementById('osTodo').checked;
+  const datos={accion:OS.edit?'corregir':'nueva', tecnico:OS.edit?OS.edit.mat:v('osTec'), motivo:v('osMot'), ini:v('osIni'), fin:v('osFin'),
+    hi:todo?'N/A':v('osHi'), hf:todo?'N/A':v('osHf'), comentario:v('osCom').trim()};
+  if(OS.edit){ datos.fila=OS.edit.fila; datos.ini0=OS.edit.ini; }
+  if(!datos.tecnico) return alert('Elige el técnico');
+  if(!datos.motivo) return alert('Elige el motivo');
+  if(!datos.ini) return alert('Pon la fecha de inicio');
+  if(datos.fin<datos.ini) return alert('La fecha fin es anterior a la de inicio');
+  if(!todo&&datos.hf<=datos.hi) return alert('La hora fin tiene que ser posterior a la de inicio');
+  const m=OS.oc.motivos.find(x=>x.motivo===datos.motivo)||{};
+  if(m.cod==='OTR'&&!datos.comentario) return alert('Con "ESPECIFICAR MOTIVO" hay que escribir el comentario');
+  const b=document.getElementById('osBtn'); b.disabled=true; b.textContent='Guardando…';
+  try{ await osLlamar('ocupacion-guardar',datos); const era=!!OS.edit; OS.edit=null;
+       OS.oc=await osLlamar('ocupaciones-equipo'); osPintarOc(era?'✅ Ocupación corregida':'✅ Ocupación registrada'); }
+  catch(e){ b.disabled=false; b.textContent='Reintentar'; alert('No se pudo guardar: '+e.message); }
+}
+
+// ── Sábados
+async function osSabados(){
+  osPanel('<div class="cf-vacio">⏳ Cargando el sábado del equipo…</div>');
+  try{ OS.sab=await osLlamar('sabados-equipo'); OS.cambios={}; osPintarSab(); }
+  catch(e){ osPanel(`<div class="cf-vacio">❌ ${osEsc(e.message)}</div><button class="cf-btn" style="width:100%" onclick="osCerrar()">Cerrar</button>`); }
+}
+function osSabVal(t){ return Object.assign({horario:t.horario||'', provincia:t.provSab||t.provincia||'', comentario:t.com||''}, OS.cambios[t.mat]||{}); }
+function osPintarSab(msg){
+  const d=OS.sab, n=Object.keys(OS.cambios).length;
+  const lista=d.tecnicos.map(t=>{
+    const v=osSabVal(t), provs=d.provincias.includes(v.provincia)||!v.provincia?d.provincias:[v.provincia].concat(d.provincias);
+    const chip=(h,txt,cls)=>`<button class="chip ${cls||''} ${v.horario===h?'on':''}" onclick="osSabSet('${osEsc(t.mat)}','horario','${h}')">${txt}</button>`;
+    return `<div class="tec ${OS.cambios[t.mat]?'cambio':''}"><div style="display:flex;justify-content:space-between;gap:8px;font-size:.8rem"><b>${osEsc(t.nombre)}</b><span style="color:var(--muted);font-size:.7rem">${osEsc(t.mat)}${t.horario&&!t.app?' · formulario':''}</span></div>
+      <div class="chips">${chip('','No trabaja','no')}${d.horarios.map(h=>chip(h,h.replace('-14:00-15:00-','–14 / 15–').replace('-','–'))).join('')}</div>
+      ${v.horario?`<div class="dos" style="margin-top:6px"><select onchange="osSabSet('${osEsc(t.mat)}','provincia',this.value)">${provs.map(p=>`<option ${p===v.provincia?'selected':''}>${osEsc(p)}</option>`).join('')}</select>
+        <input placeholder="Comentario (lunes, desplazado…)" value="${osEsc(v.comentario)}" onchange="osSabSet('${osEsc(t.mat)}','comentario',this.value,true)"></div>`:''}</div>`;
+  }).join('');
+  const apuntados=d.tecnicos.filter(t=>osSabVal(t).horario).length;
+  osPanel(`<div class="cab"><h3>📅 Sábado ${Number(d.sab.slice(8))}/${Number(d.sab.slice(5,7))} · equipo</h3><button class="cf-btn" onclick="osCerrar()">Cerrar</button></div>
+    
+    ${msg?`<div class="msg">${msg}</div>`:''}
+    <div class="sec">${apuntados} de ${d.tecnicos.length} trabajan</div>${lista}
+    <button class="cf-btn prim" style="width:100%;margin-top:8px;position:sticky;bottom:0" id="osSabBtn" ${n?'':'disabled'} onclick="osGuardarSab()">${n?'Guardar '+n+' cambio'+(n>1?'s':''):'Sin cambios'}</button>`);
+}
+function osSabSet(mat, campo, valor, sinPintar){
+  const t=OS.sab.tecnicos.find(x=>x.mat===mat); if(!t) return;
+  const v=osSabVal(t); v[campo]=valor;
+  const orig={horario:t.horario||'', provincia:t.provSab||t.provincia||'', comentario:t.com||''};
+  if(v.horario===orig.horario&&(!v.horario||(v.provincia===orig.provincia&&v.comentario===orig.comentario))) delete OS.cambios[mat];
+  else OS.cambios[mat]=v;
+  if(sinPintar){ const b=document.getElementById('osSabBtn'), n=Object.keys(OS.cambios).length; b.disabled=!n; b.textContent=n?'Guardar '+n+' cambio'+(n>1?'s':''):'Sin cambios'; }
+  else osPintarSab();
+}
+async function osGuardarSab(){
+  const lista=Object.keys(OS.cambios).map(m=>Object.assign({mat:m},OS.cambios[m]));
+  const b=document.getElementById('osSabBtn'); b.disabled=true; b.textContent='Guardando…';
+  try{
+    const r=await osLlamar('sabados-guardar',{sab:OS.sab.sab, lista});
+    const nom=m=>(OS.sab.tecnicos.find(t=>t.mat===m)||{}).nombre||m;
+    OS.sab=await osLlamar('sabados-equipo'); OS.cambios={};
+    osPintarSab('✅ Guardado'+(r.noQuitadas&&r.noQuitadas.length?`<br>⚠️ No se pudo quitar a ${r.noQuitadas.map(nom).map(osEsc).join(', ')}: lo apuntó el formulario. Para anularlo, registra una ocupación o avisa a quien lleva las líneas.`:''));
+  }catch(e){ b.disabled=false; b.textContent='Reintentar'; alert('No se pudo guardar: '+e.message); }
 }
 
 // ══════════════════════════════════════════════
