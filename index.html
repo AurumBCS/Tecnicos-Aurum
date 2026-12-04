@@ -7960,6 +7960,7 @@ function findUser(q){
 }
 
 async function doLogin(){
+  try{ swBuscar(true); }catch(e){}
   const mat=document.getElementById('matInput').value.trim().toUpperCase();
   const dni=document.getElementById('dniInput').value.trim().toUpperCase();
 
@@ -8956,17 +8957,51 @@ document.addEventListener('touchstart',resetTimer);
 </script>
 
 <script>
+// ── Versión nueva sin cerrar la app (04/12/2026) ──
+// Se busca sw.js nuevo al volver a la app (máx. cada 5 min), cada 30 min y al iniciar sesión.
+// Cuando el sw nuevo toma el control, la app se recarga sola (con «Recordarme» vuelve a entrar sin pedir nada).
+// Si el usuario está escribiendo algo (un campo con el foco, el panel de ocupaciones/sábados o editando una venta),
+// no se recarga: sale una franja «Hay una versión nueva» y se recarga al pulsarla o al volver a la app.
+let _swReg = null, _swUltimaBusqueda = 0, _swPendiente = false, _swRecargando = false;
+function swOcupado(){
+  const a = document.activeElement;
+  if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !['matInput','dniInput'].includes(a.id)) return true;
+  if(document.getElementById('osPan')) return true;
+  try{ if(VD && VD.edit) return true; }catch(e){}
+  return false;
+}
+function swRecargar(){
+  if(_swRecargando) return;
+  _swRecargando = true; window.location.reload();
+}
+function swAviso(){
+  if(document.getElementById('swAviso')) return;
+  const el = document.createElement('div');
+  el.id = 'swAviso'; el.setAttribute('role','status');
+  el.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 12px;background:#c9a84c;color:#1a1405;font-family:var(--font);font-size:.8rem;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.4)';
+  el.innerHTML = '<span>🔄 Hay una versión nueva de la app</span><button onclick="swRecargar()" style="background:#1a1405;color:#e8c96a;border:0;border-radius:8px;padding:6px 12px;font-weight:800;font-family:inherit;cursor:pointer">Actualizar</button>';
+  document.body.appendChild(el);
+}
+function swNuevaVersion(){
+  if(swOcupado()){ _swPendiente = true; swAviso(); }
+  else swRecargar();
+}
+function swBuscar(forzar){
+  if(!_swReg || _swRecargando) return;
+  if(!forzar && Date.now() - _swUltimaBusqueda < 5*60*1000) return;
+  _swUltimaBusqueda = Date.now();
+  _swReg.update().catch(()=>{});
+}
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js').then(reg => {
-    reg.addEventListener('updatefound', () => {
-      const newSW = reg.installing;
-      newSW.addEventListener('statechange', () => {
-        if(newSW.state === 'activated' && navigator.serviceWorker.controller){
-          window.location.reload();
-        }
-      });
-    });
+  const _swTeniaControl = !!navigator.serviceWorker.controller;  // la primera visita no se recarga
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if(_swTeniaControl) swNuevaVersion(); });
+  navigator.serviceWorker.register('./sw.js').then(reg => { _swReg = reg; _swUltimaBusqueda = Date.now(); });
+  document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState !== 'visible') return;
+    if(_swPendiente && !swOcupado()) return swRecargar();
+    swBuscar(false);
   });
+  setInterval(() => { if(document.visibilityState === 'visible') swBuscar(true); }, 30*60*1000);
 }
 </script>
 <script>

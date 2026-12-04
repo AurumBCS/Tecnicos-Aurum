@@ -1,5 +1,5 @@
 // ── Service Worker · Aurum BC Security ──
-const VERSION = 'v20261204a';
+const VERSION = 'v20261204b';
 const CACHE   = 'aurum-' + VERSION;
 
 // Al instalar: guarda el HTML en caché
@@ -30,8 +30,10 @@ self.addEventListener('fetch', e => {
 
   if(!isAppShell) return; // dejar pasar sin interceptar
 
+  // cache:'no-cache': pregunta siempre a GitHub (sin la caché del navegador de 10 min), así al recargar
+  // por una versión nueva llega ya el index.html nuevo
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })
       .then(res => {
         const clone = res.clone();
         caches.open(CACHE).then(cache => cache.put(e.request, clone));
