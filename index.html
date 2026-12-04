@@ -609,6 +609,8 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
 
       <!-- Cumplimiento de hoy: lo que sale a las 8:00 y no puede quedar sin hacer -->
       <div id="equipoProd" style="margin-bottom:14px"></div>
+      <!-- Calculadora del plan de producción del JE (la rellena él a mano) -->
+      <div id="equipoPlanPR" style="margin-bottom:14px"></div>
       <div id="equipoCumpHoy" style="margin-bottom:14px"></div>
 
       <!-- Uso de Confirmaciones SMS del equipo (hoy en vivo + días anteriores), plegado -->
@@ -1886,6 +1888,7 @@ function renderEquipoPanel(jeId){
   renderDescargaWhatsapp();
   renderCumplimientoHoy(jeId);
   try{ PROD.offJe=0; renderProdMes('equipoProd',{je:jeId}); }catch(e){}
+  try{ renderPlanPR(); }catch(e){}
   PC_CONT = 'equipoPreconteo';
   renderPreconteo(jeId);
   document.getElementById('equipoKpis').innerHTML = kpiHtml;
@@ -3819,6 +3822,59 @@ function renderDocsEquipo(jeId, containerId){
       <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--orange),transparent)"></div>
       ${rows}
     </div>`;
+}
+
+// ══════════════════════════════════════════════
+//  PLAN DE PRODUCCIÓN DEL JE (calculadora a mano, Gustavo 04/12/2026)
+//  Total = Sí × 50 − RM No × 25 − NO × 37,5 + días L-V con +8 × 20 + Liga/Pantera − penalización.
+//  Los números los escribe el JE; se recuerdan solo en su móvil (localStorage). No viaja nada.
+// ══════════════════════════════════════════════
+const PLANPR_FILAS=[
+  {k:'si',  txt:'Mantenimientos hechos (Sí)', det:'× 50 €', f:50},
+  {k:'rm',  txt:'Repetidos (RM No)', det:'× 25 € · se resta', f:-25},
+  {k:'no',  txt:'No realizados (NO)', det:'× 37,5 € · se resta', f:-37.5},
+  {k:'ml',  txt:'Días L-V con más de 8 mantenimientos', det:'× 20 €', f:20},
+  {k:'liga',txt:'Liga + Pantera', det:'€ · se suma', f:1},
+  {k:'pen', txt:'Penalización', det:'€ · se resta', f:-1},
+];
+function planPRClave(){ return 'planPR:'+(CURRENT_JE_ID||''); }
+function planPRLeer(){ try{ return JSON.parse(localStorage.getItem(planPRClave())||'{}')||{}; }catch(e){ return {}; } }
+function planPREuros(x){ return (Math.round(x*100)/100).toLocaleString('es-ES',{minimumFractionDigits:0,maximumFractionDigits:2})+' €'; }
+function renderPlanPR(){
+  const el=document.getElementById('equipoPlanPR'); if(!el) return;
+  if(CURRENT_USER_TYPE!=='je'){ el.innerHTML=''; return; }
+  const v=planPRLeer();
+  const inp='width:92px;padding:8px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-family:var(--font);font-size:.85rem;text-align:right';
+  el.innerHTML=`<details class="plegable"><summary class="section-head" style="margin-top:0">🧮 Calcula tu plan de producción <span id="planPRRes" style="color:var(--text2);font-weight:400;text-transform:none;letter-spacing:0"></span></summary>
+    <div style="background:var(--s1);border:1px solid var(--border2);border-radius:12px;padding:10px 12px">
+      <div style="font-size:.72rem;color:var(--muted);margin-bottom:8px">Escribe tus números del mes y se calcula al momento. Es orientativo; se queda guardado solo en este móvil.</div>
+      ${PLANPR_FILAS.map(r=>`<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--border2)">
+        <label for="planPR_${r.k}" style="flex:1;font-size:.8rem;line-height:1.3">${r.txt}<br><span style="color:var(--muted);font-size:.68rem">${r.det}</span></label>
+        <input id="planPR_${r.k}" type="number" inputmode="decimal" min="0" step="any" value="${v[r.k]!=null?cumphEsc(v[r.k]):''}" placeholder="0" oninput="planPRCalc()" style="${inp}">
+        <span id="planPRv_${r.k}" style="width:84px;text-align:right;font-size:.78rem;color:var(--text2)"></span></div>`).join('')}
+      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--gold3);margin-top:4px;padding-top:10px">
+        <b style="color:var(--gold2)">Total del plan</b><b id="planPRTotal" style="color:var(--gold2);font-size:1.1rem"></b></div>
+      <button onclick="planPRBorrar()" style="margin-top:10px;width:100%;padding:8px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;color:var(--text2);font-family:var(--font);font-size:.72rem">Borrar los números</button>
+    </div></details>`;
+  planPRCalc();
+}
+function planPRCalc(){
+  const v={}; let total=0;
+  PLANPR_FILAS.forEach(r=>{
+    const i=document.getElementById('planPR_'+r.k); if(!i) return;
+    const n=Math.max(0, parseFloat(String(i.value).replace(',','.'))||0);
+    if(i.value!=='') v[r.k]=i.value;
+    const e=n*r.f; total+=e;
+    document.getElementById('planPRv_'+r.k).textContent=n?(e<0?'− ':'')+planPREuros(Math.abs(e)):'';
+  });
+  const t=document.getElementById('planPRTotal'); if(t){ t.textContent=planPREuros(total); t.style.color=total<0?'#e05a4a':'var(--gold2)'; }
+  const res=document.getElementById('planPRRes'); if(res) res.textContent=Object.keys(v).length?'· '+planPREuros(total):'';
+  try{ localStorage.setItem(planPRClave(), JSON.stringify(v)); }catch(e){}
+}
+function planPRBorrar(){
+  try{ localStorage.removeItem(planPRClave()); }catch(e){}
+  PLANPR_FILAS.forEach(r=>{ const i=document.getElementById('planPR_'+r.k); if(i) i.value=''; });
+  planPRCalc();
 }
 
 // ══════════════════════════════════════════════
