@@ -78,9 +78,13 @@ def _vap(ficha):
         # "1 UNIDADES PANEL ... AUMENTO EN CUOTA DE 5" (las unidades van antes de la cuota) o
         # "PAGO INICIAL 0EU Y CUOTA 7EU + IVA. REFERENCIAS A CODIFICAR 1 UNIDAD X/Y" (van después)
         u = _RE_UNID.findall(antes) if m.group(1) else _RE_UNID.findall(despues)[:1]
+        # Las referencias de cada línea van del mismo lado que sus unidades: con "AUMENTO EN CUOTA DE" van antes
+        # (si se cogía también lo de después, la línea de la cerradura se llevaba las refs de la cámara siguiente
+        # y la cerradura VaP quedaba como venta; caso del 04/12/2026)
+        refs = _RE_REF.findall(antes) if m.group(1) else []
+        refs = refs or _RE_REF.findall(antes + " " + despues)
         if cuota > 0:
-            lineas.append({"cuota": cuota, "cant": int(u[-1]) if u else 1,
-                           "refs": sorted(set(_RE_REF.findall(antes + " " + despues)))})
+            lineas.append({"cuota": cuota, "cant": int(u[-1]) if u else 1, "refs": sorted(set(refs))})
     return {"lineas": lineas, "refs": sorted(set(_RE_REF.findall(pet)))}
 
 
