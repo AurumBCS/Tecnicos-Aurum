@@ -13,6 +13,8 @@ Solo viajan números de mantenimiento e instalación, matrícula, panel y refere
 Las capturas de pantalla que haga leer_varias si algo falla se quedan en memoria y se descartan.
 """
 
+import re
+
 # Tiempo de lectura de fichas por pasada (~3,7 s por ficha en la Lambda, que corta a los 600 s):
 # de día 180 s (~45 fichas), en el cierre de las 21:00 360 s (~95; deja margen para subir la producción), que recoge lo que quedó del día.
 SEGUNDOS = {False: 180, True: 360}
@@ -44,6 +46,44 @@ def _lineas_venta(ficha):
     return items
 
 
+# Ventas de VaP (Gustavo, 04/12/2026): lo que vende VaP por teléfono no cuenta ni al técnico ni a la empresa; solo
+# cuenta lo que el técnico amplíe a mayores. Se reconocen por el texto de la actividad ("***VAP NBA***",
+# "*VAP VENCIMIENTO*"...), que dice qué aceptó el cliente: "N UNIDADES ... CON AUMENTO EN CUOTA DE X", "Y CUOTA X",
+# "INCREMENTO EN CUOTA X", ", CUOTA X". La referencia del texto no siempre es la codificada (texto DI1CIX3,
+# codificada DI1CI3V3), así que el Apps Script quita de la venta, por cada línea del texto, las unidades de la misma
+# cuota (antes las que nombra el texto). Si el texto no dice ninguna cuota: VaP = lo codificado que nombra el texto
+# y, si no nombra nada de lo codificado, toda la ampliación.
+_RE_VAP = re.compile(r"\*\s*VAP\b")
+_RE_CUOTA = re.compile(r"(?:((?:AUMENTO|SUBIDA)\s+(?:EN|DE)\s+(?:LA\s+)?CUOTA\s+DE)|INCREMENTO\s+(?:EN|DE)\s+(?:LA\s+)?CUOTA"
+                       r"|\bY\s+CUOTA|[,.]\s*CUOTA)\s*(?:DE\s*)?:?\s*(\d+(?:[.,]\d+)?)")
+_RE_UNID = re.compile(r"\b(\d{1,2})\s+UNIDAD")
+_RE_REF = re.compile(r"\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{5,10}\b")
+_RE_SIGUIENTE = re.compile(r"PAGO INICIAL|\+\s*\*|CLIENTE ACEPTA")
+
+
+def _vap(ficha):
+    """None si no es de VaP; si lo es, {"lineas": [{"cuota", "cant", "refs"}], "refs": [todas las del texto]}."""
+    texto = str(ficha.get("texto_actividad") or "").upper()
+    pet = texto.split("**** MANT:")[0]
+    if not _RE_VAP.search(pet):
+        return None
+    ms = list(_RE_CUOTA.finditer(pet))
+    lineas = []
+    for i, m in enumerate(ms):
+        cuota = float(m.group(2).replace(",", "."))
+        antes = pet[ms[i - 1].end() if i else 0:m.start()]
+        despues = pet[m.end():ms[i + 1].start() if i + 1 < len(ms) else len(pet)]
+        corte = _RE_SIGUIENTE.search(despues)
+        despues = despues[:corte.start()] if corte else despues
+        # "1 UNIDADES PANEL ... AUMENTO EN CUOTA DE 5" (las unidades van antes de la cuota) o
+        # "PAGO INICIAL 0EU Y CUOTA 7EU + IVA. REFERENCIAS A CODIFICAR 1 UNIDAD X/Y" (van después)
+        u = _RE_UNID.findall(antes) if m.group(1) else _RE_UNID.findall(despues)[:1]
+        if cuota > 0:
+            lineas.append({"cuota": cuota, "cant": int(u[-1]) if u else 1,
+                           "refs": sorted(set(_RE_REF.findall(antes + " " + despues)))})
+    return {"lineas": lineas, "refs": sorted(set(_RE_REF.findall(pet)))}
+
+
 def detectar(page, csvs, hoy, post, clave, filas_de, cierre=False):
     """Lee las fichas nuevas y devuelve la lista de avisos push de las ventas nuevas."""
     import time
@@ -66,7 +106,8 @@ def detectar(page, csvs, hoy, post, clave, filas_de, cierre=False):
         if f == "no visible":
             filas.append(dict(x, panel="", items=[]))
         elif isinstance(f, dict):
-            filas.append(dict(x, panel=str(f.get("grupo_panel") or "").strip().upper(), items=_lineas_venta(f)))
+            filas.append(dict(x, panel=str(f.get("grupo_panel") or "").strip().upper(), items=_lineas_venta(f),
+                              vap=_vap(f)))
     res = post("ventas-detectadas", {"key": clave, "dia": hoy, "filas": filas})
     ventas = res.get("ventas") or []
     print(f"[ventas] {len(filas)} fichas leídas de {len(nuevos)} nuevas ({len(errores)} sin leer): "
