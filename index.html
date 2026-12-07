@@ -2956,11 +2956,12 @@ function renderMananaCard(tecId, containerId, backPanel){
   if(!filas.length){ cont.innerHTML=''; return; }
   const fechas = [...new Set(filas.map(f=>f.fecha))].map(rsFechaTexto).join(' y ');
   const alertas = filas.filter(f=>f.alertas).length;
+  const altas = filas.filter(f=>f.nivel==='alta').length;
   cont.innerHTML = `<div onclick="showManana('${rmEsc(tecId)}','${backPanel}')" style="cursor:pointer;display:flex;align-items:center;gap:12px;background:var(--s1);border:1px solid var(--border2);border-left:4px solid ${alertas?'#e05a4a':'var(--gold2)'};border-radius:12px;padding:12px 14px;margin:10px 0">
       <div style="font-size:1.4rem">🧰</div>
       <div style="flex:1;min-width:0">
         <div style="color:var(--gold2);font-weight:700;font-size:.82rem">Próxima ruta · ${fechas}</div>
-        <div style="color:var(--text);font-size:.74rem;margin-top:2px">${filas.length} mantenimiento${filas.length!==1?'s':''}${alertas?` · <b style="color:#e05a4a">${alertas} con riesgo de RM</b>`:''}</div>
+        <div style="color:var(--text);font-size:.74rem;margin-top:2px">${filas.length} mantenimiento${filas.length!==1?'s':''}${alertas?` · <b style="color:#e05a4a">${alertas} con riesgo de RM</b>`:''}${altas?` · <b style="color:#fff;background:#c0392b;border-radius:999px;padding:0 7px">${altas} ALTO</b>`:''}</div>
         <div style="color:var(--muted);font-size:.68rem;margin-top:2px">Qué hacer en cada uno para que no se repita</div>
       </div>
       <div style="color:var(--gold3);font-size:.9rem">→</div>
@@ -2977,7 +2978,9 @@ function showManana(tecId, backPanel){
   const lista = s => String(s||'').split(' || ').map(x=>x.trim()).filter(Boolean);
   const tarjeta = f => {
     const al = lista(f.alertas), ha = lista(f.hacer);
-    return `<div style="background:var(--s1);border:1px solid var(--border);border-left:3px solid ${al.length?'#e05a4a':'var(--border2)'};border-radius:10px;padding:11px 12px;margin-bottom:8px">
+    const nv = f.nivel==='alta' ? RS_NIVEL.alta : al.length ? RS_NIVEL.media : null;   // BAJO no se marca
+    return `<div style="background:var(--s1);border:1px solid var(--border);border-left:${f.nivel==='alta'?'5px':'3px'} solid ${nv?nv.c:'var(--border2)'};border-radius:10px;padding:11px 12px;margin-bottom:8px">
+      ${nv?`<div style="margin-bottom:6px"><span style="font-size:.6rem;font-weight:800;letter-spacing:.06em;padding:2px 9px;border-radius:999px;background:${nv.c};color:#fff">RIESGO ${nv.t}</span></div>`:''}
       <div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline">
         <span style="font-size:.72rem;color:var(--gold2);font-weight:700">${rmEsc(f.hora)}</span>
         <span style="font-size:.8rem;color:var(--text);font-weight:700">${rmEsc(f.tipo)}</span>
@@ -3000,6 +3003,90 @@ function showManana(tecId, backPanel){
     <div style="font-size:.66rem;color:var(--muted);line-height:1.5;margin-top:10px">Pilas: más de un año desde el último cambio, todas; entre 6 meses y un año, como mínimo teclado o tag reader, sirena y MG1. Moonshot: 205036 (AAA) en MG y 7014 las AA. Fast: 7002 (CR123) en MG/SR y 7006 en teclado YP.</div>`;
   showPanel('mananaPanel');
   window.scrollTo(0,0);
+}
+
+// ── Riesgo ALTO de RM (07/12/2026) ──
+// Niveles de la próxima ruta (rm_sugerencias.py): alta / media / baja. Con riesgo ALTO, al iniciar el
+// mantenimiento llega un aviso que abre la app con ?rmalta=<número>: pantalla roja con alarma hasta que el
+// técnico pulsa "Entendido" (se guarda en el Apps Script; si no lo pulsa, se repite y a los 40 min avisa al JE).
+const RS_NIVEL = {alta:{t:'ALTO', c:'#c0392b'}, media:{t:'MEDIO', c:'#e0892a'}, baja:{t:'BAJO', c:'#7a8a6a'}};
+let _rmAltaPendiente = new URLSearchParams(location.search).get('rmalta') || '';
+let _rmAltaAudio = null, _rmAltaVibra = null;
+
+function rmAltaSonar(){
+  if(_rmAltaAudio) return;
+  rmAltaPitidos();   // pitido doble cada 1,2 s (Gustavo, 07/12/2026: de momento sin sirena)
+  try{
+    if(navigator.vibrate){ navigator.vibrate([600,200,600,200,600]); _rmAltaVibra = setInterval(()=>navigator.vibrate([600,200,600]), 3000); }
+  }catch(e){}
+}
+function rmAltaPitidos(){
+  try{
+    if(_rmAltaAudio) return;
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const tono = () => {
+      [0, .35].forEach(t=>{
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'square'; o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(.0001, ctx.currentTime+t); g.gain.exponentialRampToValueAtTime(.4, ctx.currentTime+t+.02);
+        g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime+t+.3);
+        o.start(ctx.currentTime+t); o.stop(ctx.currentTime+t+.32);
+      });
+    };
+    tono();
+    _rmAltaAudio = {ctx, t: setInterval(tono, 1200)};
+  }catch(e){}
+}
+function rmAltaCallar(){
+  if(_rmAltaAudio){
+    if(_rmAltaAudio.el){ try{ _rmAltaAudio.el.pause(); }catch(e){} }
+    else { clearInterval(_rmAltaAudio.t); try{ _rmAltaAudio.ctx.close(); }catch(e){} }
+    _rmAltaAudio = null;
+  }
+  if(_rmAltaVibra){ clearInterval(_rmAltaVibra); _rmAltaVibra = null; try{ navigator.vibrate(0); }catch(e){} }
+}
+async function rmAltaMostrar(n){
+  n = String(n||'').trim();
+  if(!n) return;
+  if(!USUARIO_TRACK_ID){ _rmAltaPendiente = n; return; }   // se enseña al entrar
+  _rmAltaPendiente = '';
+  try{ history.replaceState(null, '', location.pathname); }catch(e){}
+  RUTA_SUG = null; await loadRutaSugerencias();
+  const f = (RUTA_SUG||[]).filter(r=>r.numero===n).sort((a,b)=>b.fecha.localeCompare(a.fecha))[0];
+  const lista = s => String(s||'').split(' || ').map(x=>x.trim()).filter(Boolean);
+  const al = f ? lista(f.alertas) : [], ha = f ? lista(f.hacer) : [];
+  let el = document.getElementById('rmAltaPantalla');
+  if(!el){ el = document.createElement('div'); el.id = 'rmAltaPantalla'; document.body.appendChild(el); }
+  el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#8e1b10;color:#fff;overflow:auto;padding:22px 18px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;animation:rmAltaLate 1s infinite alternate';
+  el.innerHTML = `
+    <style>@keyframes rmAltaLate{from{background:#8e1b10}to{background:#c0392b}}</style>
+    <div style="font-size:2.6rem;text-align:center">🚨</div>
+    <div style="font-size:1.35rem;font-weight:900;text-align:center;letter-spacing:.03em">RIESGO ALTO DE RM</div>
+    <div style="text-align:center;font-size:.9rem;opacity:.9">${f?rmEsc(f.tipo)+' · ':''}#${rmEsc(n)}${f&&f.panel?' · '+rmEsc(f.panel):''}</div>
+    ${al.map(a=>`<div style="background:rgba(0,0,0,.25);border-radius:10px;padding:10px 12px;font-weight:700;font-size:.9rem;line-height:1.45">${rmEsc(a)}</div>`).join('')}
+    ${ha.length?`<div style="background:#fff;color:#222;border-radius:10px;padding:12px 14px"><div style="font-weight:800;margin-bottom:6px">Qué tienes que hacer</div><ul style="margin:0;padding-left:18px;font-size:.86rem;line-height:1.5">${ha.map(h=>`<li style="margin-bottom:4px">${rmEsc(h)}</li>`).join('')}</ul></div>`:''}
+    ${!f?'<div style="font-size:.85rem">No encuentro las sugerencias de este mantenimiento: revisa su ficha en Oracle.</div>':''}
+    <button id="rmAltaOk" style="margin-top:auto;border:0;border-radius:14px;padding:16px;font-size:1.05rem;font-weight:900;background:#fff;color:#8e1b10;cursor:pointer">✅ Entendido, lo he revisado</button>
+    <div id="rmAltaMsg" style="text-align:center;font-size:.75rem;opacity:.85">Si no lo confirmas, el aviso se repite y le llega a tu JE.</div>`;
+  el.onclick = ev => { if(ev.target.id !== 'rmAltaOk') rmAltaSonar(); };   // el navegador solo deja sonar tras un toque
+  document.getElementById('rmAltaOk').onclick = async ev => {
+    ev.stopPropagation();
+    const b = ev.target; b.disabled = true; b.textContent = 'Guardando…';
+    try{
+      const r = await fetch(VD_URL('rm-entendido'), {method:'POST', headers:{'Content-Type':'text/plain'},
+        body: JSON.stringify({mat: USUARIO_TRACK_ID, dni: CUMPH_DNI, n, fecha: f ? f.fecha : ''})});
+      const j = await r.json(); if(!j.ok) throw new Error(j.error||'no guardado');
+    }catch(e){
+      b.disabled = false; b.textContent = '✅ Entendido, lo he revisado';
+      document.getElementById('rmAltaMsg').textContent = 'No se pudo guardar ('+e.message+'). Vuelve a pulsar cuando tengas cobertura.';
+      return;
+    }
+    rmAltaCallar(); el.remove();
+  };
+  rmAltaSonar();
+}
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('message', ev => { if(ev.data && ev.data.tipo==='rmalta') rmAltaMostrar(ev.data.n); });
 }
 
 // ── Desplegable de mes del dashboard de RM ──
@@ -8123,6 +8210,7 @@ async function doLogin(){
   CUMPH_DNI = dni;
   AVISOS_MAT = mat; AVISOS_DNI = dni;
   setTimeout(avisosAlEntrar, 1500);
+  setTimeout(()=>{ if(_rmAltaPendiente) rmAltaMostrar(_rmAltaPendiente); }, 1800);
   const found=findUser(mat);
   if(!found){
     document.getElementById('loginError').style.display='block';

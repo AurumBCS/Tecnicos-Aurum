@@ -34,6 +34,13 @@ CAMPOS = {
     # Quién asignó la actividad, p. ej. "JE-BCN-GD5381-Gustavo ...": si es un JE o Gustavo,
     # la colocó uno de nosotros durante el día (no cuenta para el cumplimiento). Desde el 06/11/2026.
     "Operador": "operador",
+    # Bloque "HISTÓRICO DEL CLIENTE" (nuevo en Oracle, diciembre 2026): solo cuentas, sin datos del cliente.
+    # Llamar a Customer en menos de 30 días Verisure lo cuenta como repetida (Gustavo, 07/12/2026).
+    "Número de solicitudes de baja en los últimos 90 días": "hist_bajas",
+    "Número de llamadas a Customer en los últimos 15 días": "hist_customer",
+    "Número de reclamaciones en los últimos 30 días": "hist_reclamaciones",
+    "Número de incumplimientos en los últimos 90 días": "hist_incumplimientos",
+    "Número de llamada de quejas en los últimos 30 días": "hist_quejas",
 }
 
 _RE_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")

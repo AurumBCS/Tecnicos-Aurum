@@ -5,7 +5,14 @@ Son las reglas de rm_reglas.py (lo que fue ensenando Gustavo revisando RMs)
 pero mirando ANTES de la visita: el aviso, el panel, las zonas y el historico
 de la instalacion.
 
-sugerir(ficha) -> {"alertas": [...], "hacer": [...]} (frases cortas)
+sugerir(ficha) -> {"alertas": [...], "hacer": [...], "nivel": "alta"|"media"|"baja"} (frases cortas)
+
+Nivel de riesgo de RM (Gustavo, 07/12/2026; ver rm-aprendizaje.md):
+  alta  -> viene de un mantenimiento reciente, HEAVY REPEATER, pilas cambiadas hace menos de 3 meses y el
+           equipo vuelve a fallar (hay que sustituirlo), alguna llamada a Customer (15 d), solicitud de baja
+           (90 d), reclamación (30 d) o queja (30 d). Los incumplimientos no cuentan.
+  media -> cualquier otra alerta (visita reciente, reincidente, zona que ya falló, historial atípico).
+  baja  -> sin alertas.
 """
 
 import re
@@ -65,6 +72,11 @@ def es_mantenimiento(ficha):
     return True
 
 
+def _num(v):
+    m = re.search(r"\d+", str(v or ""))
+    return int(m.group()) if m else 0
+
+
 def sugerir(ficha, hoy=None):
     hoy = hoy or date.today()
     pet_original = _peticion(ficha.get("texto_actividad") or "")
@@ -75,10 +87,27 @@ def sugerir(ficha, hoy=None):
     hist = ficha.get("historico") or []
     visitas = _visitas(hist)
     alertas, hacer = [], []
+    alta = []   # alertas que hacen el riesgo ALTO
+
+    def alerta_alta(texto):
+        alertas.append(texto)
+        alta.append(texto)
 
     # ── RM en riesgo: ya hubo una visita hace poco ──
     if "ha tenido un mantenimiento recientemente" in pet:
-        alertas.append("Viene de un mantenimiento reciente: si es el mismo fallo ya cuenta como RM. Arréglalo a fondo.")
+        alerta_alta("Viene de un mantenimiento reciente: si es el mismo fallo ya cuenta como RM. Arréglalo a fondo.")
+
+    # ── histórico del cliente (bloque nuevo de la ficha) ──
+    n = _num(ficha.get("hist_customer"))
+    if n:
+        alerta_alta(f"El cliente ha llamado a Customer {n} {'vez' if n == 1 else 'veces'} en los últimos 15 días: "
+                    "Verisure lo cuenta como repetida.")
+    for campo, texto in (("hist_bajas", "solicitud(es) de baja en los últimos 90 días"),
+                         ("hist_reclamaciones", "reclamación(es) en los últimos 30 días"),
+                         ("hist_quejas", "llamada(s) de queja en los últimos 30 días")):
+        n = _num(ficha.get(campo))
+        if n:
+            alerta_alta(f"Cliente con {n} {texto}: cuida la visita al máximo.")
     ultima = next((h for h in visitas if _fecha(h.get("cierre")) or _fecha(h.get("apertura"))), None)
     if ultima:
         f_ult = _fecha(ultima.get("cierre")) or _fecha(ultima.get("apertura"))
@@ -93,7 +122,7 @@ def sugerir(ficha, hoy=None):
         alertas.append(f"Instalación reincidente: {len(recientes)} visitas en los últimos 60 días.")
     ultimo_mes = [h for h in visitas if (_fecha(h.get("apertura")) or date.min) >= date.fromordinal(hoy.toordinal() - 30)]
     if len(ultimo_mes) >= 4 or "heavy repeater" in pet:
-        alertas.append("HEAVY REPEATER (4 o más visitas en el último mes).")
+        alerta_alta("HEAVY REPEATER (4 o más visitas en el último mes).")
         hacer.append("Heavy Repeater: llama a Soporte Técnico (66043) antes de finalizar la validación; "
                      "cuando se llama, no vuelve a repetirse.")
     if _n(ficha.get("historial_atipico")) in ("si", "sí", "s"):
@@ -105,6 +134,12 @@ def sugerir(ficha, hoy=None):
         if previas:
             disp = DISPOSITIVO.get(z[:2], "dispositivo")
             alertas.append(f"La zona {z} ({disp}) ya falló antes ({len(previas)} visita/s en el histórico).")
+            pilas_rec = [f for f in ((_fecha(h.get("cierre")) or _fecha(h.get("apertura"))) for h in previas
+                                     if re.search(r"pila|bateri", _n(h.get("texto"))))
+                         if f and 0 <= (hoy - f).days < 90]
+            if pilas_rec:
+                alerta_alta(f"{z}: pilas cambiadas hace {(hoy - max(pilas_rec)).days} días y vuelve a fallar: "
+                            f"hay que SUSTITUIR el {disp}.")
             ya_sustituido = any(re.search(r"sustitu|\bsust\b|cambi\w* (el |la |de )?(dispositivo|detector|magnetico|sirena|teclado|foto)", t)
                                 and not re.search(r"pila|bateri", t) for t in (_n(h.get("texto")) for h in previas))
             if ya_sustituido and re.search(r"pila|bateri|supervis", pet):
@@ -189,6 +224,10 @@ def sugerir(ficha, hoy=None):
             hacer.append(f"Detectores de humo: {cuando}. En Fast, con más de 5 meses se cambian sus pilas aunque vayas por otra cosa.")
     elif re.search(r"pila|bateria", pet):
         hacer.append(f"Aviso de pilas sin fecha del último cambio: revisa el estado de todas ({refs}).")
+    if (ult_pilas and 0 <= (hoy - ult_pilas).days < 90 and re.search(r"pila|bateri", pet)
+            and not any("pilas cambiadas hace" in a for a in alta)):
+        alerta_alta(f"Aviso de pilas con pilas cambiadas hace {(hoy - ult_pilas).days} días: el equipo gasta de más, "
+                    "hay que SUSTITUIRLO (no vuelvas a cambiar solo las pilas).")
 
     # best practice ANP/Traslados/RBE: su ratio de RM es peor que el de las altas nuevas
     if re.search(r"\banp\b|montaje de alarma|traslado|\brbe\b", tipo):
@@ -203,6 +242,9 @@ def sugerir(ficha, hoy=None):
             paso = f"pilas de hace {m} meses (más de 1 año): CAMBIA LAS PILAS DE TODOS los dispositivos"
         elif ult_pilas and (hoy - ult_pilas).days < 90:
             paso = "pilas cambiadas hace menos de 3 meses: consumo excesivo, CAMBIA EL DISPOSITIVO con sus pilas"
+            if not any("pilas cambiadas hace" in a for a in alta):
+                alerta_alta(f"Fallo de supervisión con pilas cambiadas hace {(hoy - ult_pilas).days} días: "
+                            "consumo excesivo, hay que SUSTITUIR el dispositivo.")
         else:
             paso = "mide el voltaje: si es correcto, cambia el dispositivo con sus pilas; si no, revisa el RSSI"
         hacer.append("Supervisión (árbol oficial): si el fallo es continuo, RSSI correcto → cambia el dispositivo con sus pilas; "
@@ -289,4 +331,5 @@ def sugerir(ficha, hoy=None):
                      "al sol directo con el cable tensado; configura 'Mejor duración de la batería', zonas de actividad, "
                      "menos sensibilidad y clips de 30 s. Si cambió el router, desvincular y volver a grabar.")
 
-    return {"alertas": alertas, "hacer": list(dict.fromkeys(hacer)), "panel": panel}
+    nivel = "alta" if alta else "media" if alertas else "baja"
+    return {"alertas": alertas, "hacer": list(dict.fromkeys(hacer)), "panel": panel, "nivel": nivel}
