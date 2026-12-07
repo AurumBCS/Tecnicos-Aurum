@@ -91,9 +91,9 @@ def handler(event, context):
     if isinstance(event, dict) and "requestContext" in event:
         return _desde_url(event, context)
     tarea = (event or {}).get("tarea")
-    if tarea not in ("mediodia", "tarde", "listar_buckets", "ov_prueba", "recuentos_semanal", "devoluciones_diario", "traspasos_diario", "preconteo", "preconteo_lista", "ofs_rm_prueba", "rm_analizar", "upselling_envio", "agenda_vivo", "conteos_diario"):
+    if tarea not in ("mediodia", "tarde", "listar_buckets", "ov_prueba", "recuentos_semanal", "devoluciones_diario", "traspasos_diario", "preconteo", "preconteo_lista", "ofs_rm_prueba", "rm_analizar", "upselling_envio", "agenda_vivo", "conteos_diario", "ventas_resumen"):
         raise ValueError(
-            f"Evento invalido, falta 'tarea' (mediodia/tarde/listar_buckets/ov_prueba/recuentos_semanal/devoluciones_diario/traspasos_diario/preconteo/preconteo_lista/ofs_rm_prueba/rm_analizar/upselling_envio/agenda_vivo/conteos_diario): {event}"
+            f"Evento invalido, falta 'tarea' (mediodia/tarde/listar_buckets/ov_prueba/recuentos_semanal/devoluciones_diario/traspasos_diario/preconteo/preconteo_lista/ofs_rm_prueba/rm_analizar/upselling_envio/agenda_vivo/conteos_diario/ventas_resumen): {event}"
         )
 
     if (event or {}).get("respaldo"):
