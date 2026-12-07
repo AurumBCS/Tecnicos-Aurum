@@ -90,6 +90,8 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
 
 /* ── APP ── */
 #appScreen{display:none;min-height:100vh;position:relative;z-index:1}
+@keyframes avisosLatido{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(201,168,76,.7)}50%{transform:scale(1.15);box-shadow:0 0 0 8px rgba(201,168,76,0)}}
+#avisosBtn.latiendo{animation:avisosLatido 1.2s infinite}
 .topbar{background:var(--s1);border-bottom:1px solid var(--border2);
   padding:11px 14px;display:flex;align-items:center;justify-content:space-between;
   position:sticky;top:0;z-index:100;box-shadow:0 2px 20px rgba(0,0,0,.5)}
@@ -582,6 +584,8 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
       <button class="topbar-logout" id="logoutBtn">Salir</button>
     </div>
   </div>
+
+  <div id="avisosFranja" onclick="abrirAvisos()" style="display:none;position:sticky;z-index:99;cursor:pointer;background:linear-gradient(135deg,#7a5c10,#c9a84c);color:#0a0a0a;font-weight:800;font-size:.78rem;padding:9px 14px;text-align:center;box-shadow:0 2px 12px rgba(0,0,0,.4)">🔔 Activa los avisos: pulsa la campanita de arriba ↗</div>
 
   <div id="fichajeComidaBar" style="display:none;padding:6px 14px;background:var(--dim);border-bottom:1px solid var(--border);text-align:right">
     <a id="fichajeComidaLink" onclick="onComidaLinkClick()" style="font-size:.68rem;color:var(--gold2);cursor:pointer;font-weight:700;text-decoration:none">🍽️ Iniciar comida</a>
@@ -8959,6 +8963,21 @@ async function avisosSuscripcion(){
   const reg = await navigator.serviceWorker.ready;
   return reg.pushManager.getSubscription();
 }
+// Franja fija para los técnicos sin avisos (Gustavo, 07/12/2026): no bloquea la app, pide pulsar la campanita
+// (que pide el permiso o explica cómo instalar la app en iPhone) y la campanita late hasta que los activa.
+async function avisosFranja(){
+  const f = document.getElementById('avisosFranja'), b = document.getElementById('avisosBtn');
+  if(!f) return;
+  let falta = false;
+  if(CURRENT_USER_TYPE === 'tecnico' && AVISOS_MAT){
+    try{ falta = !(avisosSoportados() && Notification.permission === 'granted' && !!(await avisosSuscripcion())); }
+    catch(e){ falta = false; }
+    if(!avisosSoportados() && !(esIOS() && !esAppInstalada())) falta = false;   // navegador sin avisos: nada que hacer
+  }
+  f.style.display = falta ? '' : 'none';
+  if(falta){ const t = document.querySelector('.topbar'); f.style.top = (t ? t.offsetHeight : 0) + 'px'; }
+  if(b) b.classList.toggle('latiendo', falta);
+}
 function avisosPintarBoton(activos){
   const b = document.getElementById('avisosBtn');
   if(!b) return;
@@ -8971,17 +8990,19 @@ function avisosPintarBoton(activos){
 let _avisosUltimaAlta = 0;
 document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState === 'visible' && AVISOS_MAT && Date.now() - _avisosUltimaAlta > 30*60*1000) avisosAlEntrar(true);
+  else if(document.visibilityState === 'visible' && AVISOS_MAT) avisosFranja();
 });
 async function avisosAlEntrar(renovar){
   _avisosUltimaAlta = Date.now();
   if(!renovar) avisosPintarBoton(false);
-  if(!avisosSoportados() || Notification.permission !== 'granted') return;
   try{
+    if(!avisosSoportados() || Notification.permission !== 'granted') return;
     const sub = await avisosSuscripcion();
     if(!sub) return;
     const d = await avisosPost('alta', {sub: sub.toJSON(), ua: navigator.userAgent.slice(0,40)});
     avisosPintarBoton(!!d.ok);
   }catch(e){}
+  finally{ avisosFranja(); }
 }
 async function avisosActivar(){
   if(!avisosSoportados()){
@@ -9002,6 +9023,7 @@ async function avisosActivar(){
   const d = await avisosPost('alta', {sub: sub.toJSON(), ua: navigator.userAgent.slice(0,40), primera: true});
   if(!d.ok){ alert('No se pudieron activar los avisos: ' + (d.error||'error')); return false; }
   avisosPintarBoton(true);
+  avisosFranja();
   return true;
 }
 async function avisosDesactivar(){
@@ -9027,7 +9049,7 @@ async function abrirAvisos(){
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${activos
         ? `<button id="avPrueba" class="topbar-logout" style="flex:1;color:var(--gold);border-color:var(--gold3)">Probar aviso</button>
-           <button id="avOff" class="topbar-logout" style="flex:1">Desactivar</button>`
+           ${tipo === 'tecnico' ? '' : '<button id="avOff" class="topbar-logout" style="flex:1">Desactivar</button>'}`
         : `<button id="avOn" class="topbar-logout" style="flex:1;color:#0a0a0a;background:linear-gradient(135deg,#7a5c10,#c9a84c);border:none;font-weight:800">Activar avisos</button>`}
       <button id="avCerrar" class="topbar-logout" style="flex:1">Cerrar</button>
     </div>
@@ -9056,6 +9078,7 @@ function doLogout(){
   FICHAJE_ID=null; FICHAJE_NOMBRE=null; FICHAJE_HOY={}; FICHAJE_HOY_CARGADO=false;
   CUMPH_DNI=''; Object.keys(CUMPH_CACHE).forEach(k=>delete CUMPH_CACHE[k]);
   AVISOS_MAT=''; AVISOS_DNI=''; document.getElementById('avisosBtn').style.display='none';
+  document.getElementById('avisosFranja').style.display='none'; document.getElementById('avisosBtn').classList.remove('latiendo');
   CF={mat:'',dni:'',datos:null,filtro:'nofichan',motivo:'',busca:'',cambios:{},hoy:null};
   CF_EDITAR.clear();
   cfCerrarAsistente();
