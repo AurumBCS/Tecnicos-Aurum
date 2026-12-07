@@ -5110,6 +5110,8 @@ const SCRIPT_URL_AGENDA_HOY = je => CUMPH_EXEC + '?type=agenda-hoy&token=' + APP
 // apunta el técnico) / visitas completadas (cada mantenimiento, A o B, es 1 visita); objetivo 15 %.
 // Se mide por meses, desde diciembre de 2026.
 const PROD_URL = CUMPH_EXEC + '?type=produccion-mes&token=' + APP_TOKEN;
+// Producción y ventas de la app son cálculo propio: lo oficial es el Resumen App Claude (KPIs de Inicio). Gustavo, 07/12/2026
+const PROD_ESTIMADO = '<span title="Calculado por la app; lo oficial es lo de Inicio" style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;border:1px solid #e0913a;color:#e0913a;font-size:.6rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle">estimado</span>';
 const PROD_VENTAS_URL = CUMPH_EXEC + '?type=ventas-dia&token=' + APP_TOKEN;
 const PROD_PRIMER_MES = '2026-12';
 const PROD = {off:0, offJe:0, cache:{}, diaVen:''};
@@ -5152,7 +5154,7 @@ async function renderProdMes(contId, q){
   const mes = prodMes(off), clave = (q.je||q.mat)+'|'+mes;
   const nomMes = PROD_MESES[Number(mes.slice(5))-1]+' '+mes.slice(0,4);
   const abierto = !!(el.querySelector('details')||{}).open;
-  const marco = (res, cuerpo) => `<details class="plegable"${abierto?' open':''}><summary class="section-head" style="margin-top:0">📈 Producción de ${PROD_MESES[Number(mes.slice(5))-1]}${res?` <span style="color:var(--text2);font-weight:400;text-transform:none;letter-spacing:0">· ${res}</span>`:''}</summary>${cuerpo}</details>`;
+  const marco = (res, cuerpo) => `<details class="plegable"${abierto?' open':''}><summary class="section-head" style="margin-top:0">📈 Producción de ${PROD_MESES[Number(mes.slice(5))-1]}${PROD_ESTIMADO}${res?` <span style="color:var(--text2);font-weight:400;text-transform:none;letter-spacing:0">· ${res}</span>`:''}</summary><div style="font-size:.66rem;color:var(--muted);margin:4px 0 6px">Estimación de la app con lo que va entrando cada día. El dato oficial es el de <b>Inicio</b> (se actualiza cuando se carga el resumen).</div>${cuerpo}</details>`;
   let d = PROD.cache[clave];
   if(!d || Date.now()-d._t > 5*60000){
     el.innerHTML = marco('cargando…','');
@@ -5349,8 +5351,8 @@ function vdRegistro(conf, tarjeta){
   const dias = [...new Set(conf.map(v=>v.dia))].sort().reverse();
   const hoyAbierto = VD.diaAbierto || dias[0];
   return `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
-    <div style="font-size:.74rem">Registro de ${nomMes}: <b>${delMes.length}</b> ${delMes.length===1?'mantenimiento':'mantenimientos'} con venta · <b>${prodN(tot)}</b> para la conversión · ${prodN(eur)} €</div>
-    <div style="font-size:.64rem;color:var(--muted);margin-top:2px">Se apuntan solas desde tu codificación. Puedes corregir las de los últimos 7 días.</div>
+    <div style="font-size:.74rem">Registro de ${nomMes}${PROD_ESTIMADO}: <b>${delMes.length}</b> ${delMes.length===1?'mantenimiento':'mantenimientos'} con venta · <b>${prodN(tot)}</b> para la conversión · ${prodN(eur)} €</div>
+    <div style="font-size:.64rem;color:var(--muted);margin-top:2px">Se apuntan solas desde tu codificación. Puedes corregir las de los últimos 7 días. Es una estimación: el dato oficial de ventas y conversión es el de <b>Inicio</b>.</div>
     ${dias.map(d=>{ const del=conf.filter(v=>v.dia===d), t=del.reduce((s,v)=>s+val(v),0), u=del.reduce((s,v)=>s+uds(v),0);
       return `<details style="margin-top:6px"${d===hoyAbierto?' open':''} ontoggle="if(this.open)VD.diaAbierto='${d}'"><summary style="font-size:.74rem;cursor:pointer;display:flex;justify-content:space-between"><span style="text-transform:capitalize">${vdDia(d)}${d.slice(0,7)!==mes?' (mes pasado)':''}</span><span style="color:var(--muted)">${del.length} ${del.length===1?'venta':'ventas'} · ${u} ${u===1?'equipo':'equipos'} · <b style="color:var(--green)">${prodN(t)}</b></span></summary>${del.map(tarjeta).join('')}</details>`; }).join('')}
   </div>`;
