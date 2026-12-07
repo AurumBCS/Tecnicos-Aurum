@@ -3017,12 +3017,14 @@ function rmAltaSonar(){
   if(_rmAltaAudio) return;
   rmAltaPitidos();   // pitido doble cada 1,2 s (Gustavo, 07/12/2026: de momento sin sirena)
   try{
-    if(navigator.vibrate){ navigator.vibrate([600,200,600,200,600]); _rmAltaVibra = setInterval(()=>navigator.vibrate([600,200,600]), 3000); }
+    if(navigator.vibrate && !_rmAltaVibra){ navigator.vibrate([600,200,600,200,600]); _rmAltaVibra = setInterval(()=>navigator.vibrate([600,200,600]), 3000); }
   }catch(e){}
 }
+// Los pitidos suenan solo los primeros 5 segundos (Gustavo, 07/12/2026); la vibración sigue hasta "Entendido".
+let _rmAltaSonado = false;
 function rmAltaPitidos(){
   try{
-    if(_rmAltaAudio) return;
+    if(_rmAltaAudio || _rmAltaSonado) return;
     const ctx = new (window.AudioContext||window.webkitAudioContext)();
     const tono = () => {
       [0, .35].forEach(t=>{
@@ -3035,6 +3037,13 @@ function rmAltaPitidos(){
     };
     tono();
     _rmAltaAudio = {ctx, t: setInterval(tono, 1200)};
+    if(ctx.state === 'running') _rmAltaSonado = true;   // si el móvil lo bloqueó, sonará al primer toque
+    setTimeout(()=>{
+      if(_rmAltaAudio && _rmAltaAudio.ctx === ctx){
+        if(ctx.state === 'running') _rmAltaSonado = true;
+        clearInterval(_rmAltaAudio.t); try{ ctx.close(); }catch(e){} _rmAltaAudio = null;
+      }
+    }, 5000);
   }catch(e){}
 }
 function rmAltaCallar(){
@@ -3050,6 +3059,7 @@ async function rmAltaMostrar(n){
   if(!n) return;
   if(!USUARIO_TRACK_ID){ _rmAltaPendiente = n; return; }   // se enseña al entrar
   _rmAltaPendiente = '';
+  _rmAltaSonado = false;
   try{ history.replaceState(null, '', location.pathname); }catch(e){}
   RUTA_SUG = null; await loadRutaSugerencias();
   const f = (RUTA_SUG||[]).filter(r=>r.numero===n).sort((a,b)=>b.fecha.localeCompare(a.fecha))[0];
@@ -3069,6 +3079,20 @@ async function rmAltaMostrar(n){
     <button id="rmAltaOk" style="margin-top:auto;border:0;border-radius:14px;padding:16px;font-size:1.05rem;font-weight:900;background:#fff;color:#8e1b10;cursor:pointer">✅ Entendido, lo he revisado</button>
     <div id="rmAltaMsg" style="text-align:center;font-size:.75rem;opacity:.85">Si no lo confirmas, el aviso se repite y le llega a tu JE.</div>`;
   el.onclick = ev => { if(ev.target.id !== 'rmAltaOk') rmAltaSonar(); };   // el navegador solo deja sonar tras un toque
+  // "Entendido" no se puede pulsar hasta un tiempo prudente de lectura (Gustavo, 07/12/2026): ~200 palabras
+  // por minuto del texto de alertas y "qué hacer", entre 10 y 20 segundos.
+  const palabras = (al.concat(ha).join(' ').match(/\S+/g) || []).length;
+  let quedan = Math.min(20, Math.max(10, Math.round(palabras / 200 * 60)));
+  const okBtn = document.getElementById('rmAltaOk');
+  const textoOk = '✅ Entendido, lo he revisado';
+  okBtn.disabled = true; okBtn.style.opacity = '.55';
+  okBtn.textContent = `Lee las indicaciones… (${quedan} s)`;
+  const cuenta = setInterval(() => {
+    quedan--;
+    if(!document.body.contains(okBtn)){ clearInterval(cuenta); return; }
+    if(quedan > 0){ okBtn.textContent = `Lee las indicaciones… (${quedan} s)`; return; }
+    clearInterval(cuenta); okBtn.disabled = false; okBtn.style.opacity = '1'; okBtn.textContent = textoOk;
+  }, 1000);
   document.getElementById('rmAltaOk').onclick = async ev => {
     ev.stopPropagation();
     const b = ev.target; b.disabled = true; b.textContent = 'Guardando…';
@@ -3077,7 +3101,7 @@ async function rmAltaMostrar(n){
         body: JSON.stringify({mat: USUARIO_TRACK_ID, dni: CUMPH_DNI, n, fecha: f ? f.fecha : ''})});
       const j = await r.json(); if(!j.ok) throw new Error(j.error||'no guardado');
     }catch(e){
-      b.disabled = false; b.textContent = '✅ Entendido, lo he revisado';
+      b.disabled = false; b.textContent = textoOk;
       document.getElementById('rmAltaMsg').textContent = 'No se pudo guardar ('+e.message+'). Vuelve a pulsar cuando tengas cobertura.';
       return;
     }
