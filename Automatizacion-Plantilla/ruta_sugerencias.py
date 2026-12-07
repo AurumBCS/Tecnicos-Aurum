@@ -96,13 +96,16 @@ def sugerencias(datos):
         s = rm_sugerencias.sugerir(f, hoy)
         filas.append({"fecha": d["fecha"], "tecnico": d["tecnico"], "numero": d["numero"],
                       "hora": f.get("inicio_fin", ""), "tipo": f.get("tipo", ""), "panel": s["panel"],
-                      "alertas": s["alertas"], "hacer": s["hacer"]})
+                      "alertas": s["alertas"], "hacer": s["hacer"], "nivel": s["nivel"]})
     return filas
 
 
-def enviar(fechas_iso, filas):
+def enviar(fechas_iso, filas, anadir=False):
+    """anadir=True (agenda_vivo, cada 20 min): solo añade o actualiza esos mantenimientos, sin borrar los demás del día."""
     url = os.environ["RECUENTOS_SCRIPT_URL"].strip() + "?type=ruta-sugerencias"
     datos = {"key": os.environ["RECUENTOS_KEY"].strip(), "fechas": fechas_iso, "filas": filas}
+    if anadir:
+        datos["modo"] = "anadir"
     req = urllib.request.Request(url, data=json.dumps(datos).encode(), headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=180) as r:
         res = json.loads(r.read().decode())

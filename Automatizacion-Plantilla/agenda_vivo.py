@@ -117,13 +117,81 @@ PUSH_URL = os.environ.get("PUSH_URL", "https://tecnicos-aurum.onrender.com/push/
 PUSH_COPIAS = {"302154": "GD5381"}
 
 
-def sugerencias_rm(dia_iso):
-    """{numero: (alertas, hacer)} de los mantenimientos de ese día con alertas de RM."""
+def sugerencias_dia(dia_iso):
+    """{numero: {alertas, hacer, nivel, entendido}} de todos los mantenimientos de ese día con sugerencias."""
     url = _url() + "?type=ruta-sugerencias&token=" + os.environ["RECUENTOS_APP_TOKEN"].strip()
     with urllib.request.urlopen(url, timeout=120) as r:
         filas = csv.DictReader(io.StringIO(r.read().decode()))
-        return {f["numero"].strip(): (f.get("alertas") or "", f.get("hacer") or "")
-                for f in filas if f.get("fecha") == dia_iso and (f.get("alertas") or "").strip()}
+        return {f["numero"].strip(): {"alertas": f.get("alertas") or "", "hacer": f.get("hacer") or "",
+                                      "nivel": (f.get("nivel") or "").strip(), "entendido": (f.get("entendido") or "").strip(),
+                                      "actualizado": (f.get("actualizado") or "").strip()}
+                for f in filas if f.get("fecha") == dia_iso}
+
+
+def sugerencias_rm(dia_iso, todas=None):
+    """{numero: (alertas, hacer, nivel, entendido, hora en que se subieron hoy o "")} con alertas de RM."""
+    todas = sugerencias_dia(dia_iso) if todas is None else todas
+    return {n: (d["alertas"], d["hacer"], d["nivel"] or "media", d["entendido"],
+                d.get("actualizado", "")[11:16] if d.get("actualizado", "").startswith(dia_iso) else "")
+            for n, d in todas.items() if d["alertas"].strip()}
+
+
+# ── Sugerencias de los mantenimientos que entran durante el día (07/12/2026) ──────────────────
+# La ruta del día la lee el Mac la tarde anterior (y a las 8:00 lo nuevo). Lo que entra o se reasigna después
+# no tenía sugerencias: en cada pasada, con la misma sesión de Oracle, se leen las fichas de los mantenimientos
+# de hoy pendientes o iniciados que aún no se han leído (como mucho MAX_FICHAS_PASADA; el resto, en la siguiente)
+# y se añaden (modo "anadir" del Apps Script). Los ya leídos sin sugerencias (montajes sin zonas...) se apuntan en
+# S3 para no leerlos cada 20 minutos.
+MAX_FICHAS_PASADA = 30
+CLAVE_S3_LEIDAS = "sugerencias_leidas.json"
+
+
+def _leidas(dia_iso, guardar=None):
+    from ov_comun import _s3
+
+    cliente, bucket = _s3()
+    if not cliente:
+        return set()
+    try:
+        if guardar is not None:
+            cliente.put_object(Bucket=bucket, Key=CLAVE_S3_LEIDAS, ServerSideEncryption="AES256",
+                               Body=json.dumps({"dia": dia_iso, "numeros": sorted(guardar)}).encode())
+            return guardar
+        d = json.loads(cliente.get_object(Bucket=bucket, Key=CLAVE_S3_LEIDAS)["Body"].read())
+        return set(d.get("numeros") or []) if d.get("dia") == dia_iso else set()
+    except Exception as e:  # primera vez del día o sin permiso: se leen otra vez (con el tope por pasada)
+        print(f"[vivo] leídos en S3 ({'guardar' if guardar is not None else 'bajar'}): {type(e).__name__}")
+        return set()
+
+
+def sugerencias_nuevas(page, csvs, hoy, ya):
+    """Lee las fichas de los mantenimientos de hoy sin sugerencias y las sube. Devuelve los números añadidos."""
+    import ofs_rm_prueba
+    import rm_sugerencias
+    import ruta_sugerencias
+
+    leidas = _leidas(hoy)
+    pendientes = []
+    for n, r in _filas(csvs):
+        e = ESTADOS.get(str(r.get("Estado TOA") or "").strip(), "?")
+        tipo = str(r.get("Tipo de Actividad") or "").lower()
+        if (e in ("P", "I") and n not in ya and n not in leidas and str(r.get("Técnico") or "").strip()
+                and not any(t in tipo for t in rm_sugerencias.TIPOS_SIN_SUGERENCIAS)):
+            pendientes.append(n)
+    pendientes = list(dict.fromkeys(pendientes))
+    if not pendientes:
+        return []
+    lote = pendientes[:MAX_FICHAS_PASADA]
+    print(f"[vivo] sugerencias: {len(pendientes)} mantenimientos de hoy sin leer, se leen {len(lote)}")
+    res = ofs_rm_prueba.leer_varias(page, lote, [], [])
+    filas = {f["numero"]: f for f in ruta_sugerencias._filas_ruta(csvs, hoy)}
+    datos = [dict(filas[n], ficha=res[n]) for n in lote if isinstance(res.get(n), dict)]
+    sug = ruta_sugerencias.sugerencias(datos)
+    if sug:
+        ruta_sugerencias.enviar([hoy], sug, anadir=True)
+    # Leídos = los que se abrieron (con o sin sugerencias); los que fallaron se intentan en la siguiente pasada
+    _leidas(hoy, leidas | {n for n in lote if res.get(n) is not None})
+    return [s["numero"] for s in sug]
 
 
 def _franja(ts):
@@ -177,11 +245,30 @@ def avisos(csvs, gente, sugerencias, ahora):
         nombre = f"{g.get('Nombre(S)', '')} {g.get('Apellidos(S)', '')}".strip() or mat
         copia = PUSH_COPIAS.get(je)
         if e == "I" and n in sugerencias:
-            alertas, hacer = sugerencias[n]
-            out.append({"mat": mat, "id": "rm:" + n, "titulo": f"⚠️ Riesgo de RM · {tipo or 'Mto'} {n}",
-                        "cuerpo": _corta(alertas, 140).rstrip(".") + (f". Revisa: {_corta(hacer, 140)}" if hacer.strip() else "")})
-            if copia:
-                out.append(dict(out[-1], mat=copia, id="copia-rm:" + n, titulo=f"⚠️ RM · {nombre} · {tipo or 'Mto'} {n}"))
+            alertas, hacer, nivel, entendido, subida = sugerencias[n]
+            cuerpo = _corta(alertas, 140).rstrip(".") + (f". Revisa: {_corta(hacer, 140)}" if hacer.strip() else "")
+            if nivel != "alta":
+                out.append({"mat": mat, "id": "rm:" + n, "titulo": f"⚠️ Riesgo de RM · {tipo or 'Mto'} {n}", "cuerpo": cuerpo})
+                if copia:
+                    out.append(dict(out[-1], mat=copia, id="copia-rm:" + n, titulo=f"⚠️ RM · {nombre} · {tipo or 'Mto'} {n}"))
+            else:
+                # Riesgo ALTO (07/12/2026): aviso insistente (la app abre la pantalla roja con alarma por el ?rmalta=);
+                # si a los 20 min de iniciarlo no ha pulsado "Entendido", se repite; a los 40, se avisa a su JE.
+                url = f"./?rmalta={n}"
+                out.append({"mat": mat, "id": "rm:" + n, "titulo": f"🚨 RIESGO ALTO DE RM · {tipo or 'Mto'} {n}",
+                            "cuerpo": cuerpo, "url": url})
+                # Se cuenta desde que lo inició o, si las sugerencias se leyeron después (cita nueva), desde entonces
+                marcas = [m for m in (_min(str(r.get("Hora de Inicio") or "")[:5]), _min(subida)) if m is not None]
+                desde = ahora_min - max(marcas) if marcas else 0
+                if not entendido and desde >= 20:
+                    out.append({"mat": mat, "id": "rm2:" + n, "url": url, "cuerpo": cuerpo,
+                                "titulo": f"🚨 Sin confirmar · RIESGO ALTO · {tipo or 'Mto'} {n}"})
+                if not entendido and desde >= 40 and je:
+                    out.append({"mat": je, "id": "rmje:" + n, "titulo": f"🚨 {nombre} no ha confirmado un RIESGO ALTO de RM",
+                                "cuerpo": f"{tipo or 'Mto'} {n} (iniciado a las {str(r.get('Hora de Inicio'))[:5]}): " + cuerpo})
+                if copia:
+                    out.append({"mat": copia, "id": "copia-rm:" + n, "cuerpo": cuerpo,
+                                "titulo": f"🚨 RM ALTO · {nombre} · {tipo or 'Mto'} {n}"})
         f = _franja(ts)
         if e != "P" or not f or not je:
             continue
@@ -375,6 +462,7 @@ def main(cierre=False, dia=None):
     # tareas del Mac a mitad de lectura.
     correo, clave = consola_sso.leer_credenciales_sso()
     avisos_venta = []
+    todas_sug = None
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, args=LAUNCH_ARGS)
         page = None
@@ -388,6 +476,16 @@ def main(cierre=False, dia=None):
                 avisos_venta = ventas_vivo.detectar(page, csvs, hoy, _post, _clave(), _filas, cierre=cierre)
             except Exception as e:
                 print(f"[vivo] ventas no detectadas: {type(e).__name__}: {e}")
+            # Sugerencias de lo que ha entrado hoy y no las tenía (07/12/2026), con la misma sesión
+            if not cierre:
+                try:
+                    todas_sug = sugerencias_dia(hoy)
+                    nuevas = sugerencias_nuevas(page, csvs, hoy, set(todas_sug))
+                    if nuevas:
+                        print(f"[vivo] sugerencias añadidas: {len(nuevas)}")
+                        todas_sug = sugerencias_dia(hoy)
+                except Exception as e:
+                    print(f"[vivo] sugerencias nuevas no hechas: {type(e).__name__}: {e}")
         finally:
             if page is not None:
                 consola_sso.cerrar_sesion(page)
@@ -410,7 +508,7 @@ def main(cierre=False, dia=None):
     except Exception as e:
         print(f"[vivo] producción no subida: {type(e).__name__}: {e}")
     try:
-        lista = avisos(csvs, cuadrante(), sugerencias_rm(hoy), ahora) + avisos_venta
+        lista = avisos(csvs, cuadrante(), sugerencias_rm(hoy, todas_sug), ahora) + avisos_venta
         r = enviar_avisos(lista)
         print(f"[vivo] avisos: {len(lista)} posibles; {r.get('entregados', 0)} entregados, "
               f"{r.get('repetidos', 0)} ya avisados, {r.get('sinAparato', 0)} sin avisos activados"

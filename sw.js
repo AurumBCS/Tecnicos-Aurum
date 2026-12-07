@@ -1,5 +1,5 @@
 // ── Service Worker · Aurum BC Security ──
-const VERSION = 'v20261207c';
+const VERSION = 'v20261207d';
 const CACHE   = 'aurum-' + VERSION;
 
 // Al instalar: guarda el HTML en caché
@@ -48,14 +48,21 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { cuerpo: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Aurum', {
-    body: d.cuerpo || '',
-    tag: d.tag || undefined,
-    renotify: !!d.tag,
-    icon: 'icon-192.png',
-    badge: 'icon-192.png',
-    data: { url: d.url || './' }
-  }));
+  // Riesgo ALTO de RM (07/12/2026): el enlace lleva ?rmalta=<número>. El aviso se queda en pantalla y vibra
+  // fuerte (Android); si la app está abierta, salta ya la pantalla roja con alarma.
+  const m = /[?&]rmalta=(\d+)/.exec(d.url || '');
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(d.titulo || 'Aurum', Object.assign({
+      body: d.cuerpo || '',
+      tag: d.tag || undefined,
+      renotify: !!d.tag,
+      icon: 'icon-192.png',
+      badge: 'icon-192.png',
+      data: { url: d.url || './' }
+    }, m ? { requireInteraction: true, vibrate: [800, 200, 800, 200, 800, 200, 1200] } : {})),
+    m ? clients.matchAll({ type: 'window', includeUncontrolled: true })
+          .then(ws => ws.forEach(w => w.postMessage({ tipo: 'rmalta', n: m[1] }))) : null
+  ]));
 });
 
 self.addEventListener('notificationclick', e => {
@@ -63,7 +70,11 @@ self.addEventListener('notificationclick', e => {
   const destino = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
     const abierta = ws.find(w => w.url.startsWith(self.registration.scope));
-    if (abierta) return abierta.focus();
+    const m = /[?&]rmalta=(\d+)/.exec(destino);
+    if (abierta) {
+      if (m) abierta.postMessage({ tipo: 'rmalta', n: m[1] });
+      return abierta.focus();
+    }
     return clients.openWindow(destino);
   }));
 });
