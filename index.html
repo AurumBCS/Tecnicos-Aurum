@@ -494,16 +494,18 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
   .tab-btn.active .tb-ico{transform:translateY(-2px) scale(1.08)}
   .tab-btn .tb-largo{display:none}.tab-btn .tb-corto{display:inline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 }
-/* Accesos rápidos a los apartados de cada pantalla */
-.secnav{position:sticky;top:var(--va-top,58px);z-index:90;display:flex;gap:6px;overflow-x:auto;padding:8px 2px 10px;margin:-4px 0 4px;
-  background:linear-gradient(var(--bg) 75%,rgba(10,10,10,0));scrollbar-width:none}
-.secnav::-webkit-scrollbar{display:none}
-.secnav button{flex:none;border:1px solid var(--border2);background:var(--s1);color:var(--muted);border-radius:20px;padding:6px 12px;
-  font:600 .7rem var(--font);cursor:pointer;transition:background .25s,color .25s,transform .1s}
-.secnav button:active{transform:scale(.95)}
-.secnav button.on{color:#0a0a0a;background:linear-gradient(135deg,var(--gold3),var(--gold2));border-color:transparent}
-.secnav button[hidden]{display:none}
-[data-va-sec]{scroll-margin-top:calc(var(--va-top,58px) + 56px)}
+/* Pestañas dentro de cada pantalla (técnico abajo; Mi equipo del JE y Equipos del coordinador, arriba) */
+.va-oculto{display:none!important}
+.vtabs{position:sticky;top:var(--va-top,58px);z-index:95;display:flex;gap:4px;padding:6px;margin:0 0 12px;background:rgba(17,17,17,.92);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--border2);border-radius:16px}
+.vtabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border:none;border-radius:12px;background:none;
+  color:var(--muted);font:700 .6rem var(--font);cursor:pointer;transition:background .25s,color .25s,transform .1s;min-width:0}
+.vtabs button:active{transform:scale(.94)}
+.vtabs button b{font-size:1.2rem;transition:transform .25s}
+.vtabs button.on{background:rgba(201,168,76,.16);color:var(--gold2)}.vtabs button.on b{transform:translateY(-2px) scale(1.1)}
+.vtabs.abajo{position:fixed;left:8px;right:8px;top:auto;bottom:calc(8px + env(safe-area-inset-bottom));margin:0;box-shadow:0 10px 30px rgba(0,0,0,.65);z-index:150}
+@media(min-width:900px){.vtabs.abajo{position:sticky;top:var(--va-top,58px);bottom:auto;left:auto;right:auto;margin:0 0 12px}
+  .vtabs button{flex-direction:row;justify-content:center;gap:7px;font-size:.75rem;padding:10px}}
 /* KPIs en anillo */
 .kpi-anillo{position:relative;width:74px;height:74px;margin:4px auto 6px}
 .kpi-anillo svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -9207,57 +9209,55 @@ function codvBuscar(){
   function medirTop(){ const t=document.querySelector('.topbar'); if(t) document.documentElement.style.setProperty('--va-top',(t.offsetHeight||58)+'px'); }
   addEventListener('resize',medirTop); setTimeout(medirTop,500);
 
-  // ── Accesos rápidos por pantalla ──
-  const SECCIONES = {
-    mainPanel:[['🛒 Ventas','ventasMain'],['⚡ Producción','prodMain'],['🗺️ Ruta','mananaMain'],['📊 KPIs','heroMetrics'],['📄 Docs','docsPendientesMain'],['🚗 Coche y vacaciones','flotaMain']],
-    equipoPanel:[['⚡ Producción','equipoProd'],['📋 Plan PR','equipoPlanPR'],['✅ Hoy','equipoCumpHoy'],['💬 Confirmaciones','equipoConfirmaciones'],['📊 KPIs','equipoHero'],['🏆 Rankings','equipoRankings'],['🛠️ RM','equipoRMGlobal'],['📄 Docs','equipoDocsContainer'],['👷 Técnicos','tecList'],['🌴 Vacaciones','equipoVacacionesEquipoContainer']],
-    jrPanel:[['🌍 Resumen','jrResumen'],['🏆 Rankings','jrRankings'],['👔 Jefes de equipo','jeList'],['⭐ Medallia','medalliaCoordContainer'],['🧮 Pre-conteo','jrPreconteoDet']]
+  // ── Pestañas dentro de cada pantalla (07/12/2026, reparto aprobado por Gustavo) ──
+  // Cada pestaña enseña sus apartados y oculta los de las demás; lo que no está en ninguna (mes, banner) se ve siempre.
+  const PESTANAS = {
+    mainPanel:[['🏠','Inicio',['mesSelectorMain','heroMetrics','summaryCard','kpiGrid','otherGrid']],
+               ['🗺️','Ruta',['bannerConfirmacionesSMS','mananaMain']],
+               ['🛒','Ventas',['ventasMain','bannerCodVenta']],
+               ['⚡','Producción',['prodMain']],
+               ['👤','Perfil',['docsPendientesMain','flotaMain']]],
+    equipoPanel:[['📊','Equipo',['equipoHero','equipoKpis','equipoProd']],
+                 ['🕗','Hoy',['equipoCumpHoy','equipoConfirmaciones','equipoWhatsapp']],
+                 ['🛒','Ventas',['equipoRankings','equipoPlanPR']],
+                 ['👷','Técnicos',['tecList','equipoRMGlobal']],
+                 ['🗂️','Gestión',['equipoPreconteo','equipoDocsContainer','equipoVacacionesEquipoContainer','equipoFlotaJEContainer','equipoVacacionesJEContainer']]],
+    jrPanel:[['🌍','Global',['jrResumen','medalliaCoordContainer']],
+             ['🏆','Rankings',['jrRankings']],
+             ['👔','Equipos',['jeList']],
+             ['🧮','Pre-conteo',['jrPreconteoDet']]]
   };
-  const NAVS = [];
-  function destino(id){
-    const el=document.getElementById(id); if(!el) return null;
-    // Apunta al título del apartado si va justo antes
-    const prev=el.previousElementSibling;
-    return (prev && prev.classList.contains('section-head')) ? prev : el;
-  }
-  function vacio(id){
-    const el=document.getElementById(id);
-    return !el || el.style.display==='none' || !el.innerHTML.trim() || el.offsetHeight<4;
-  }
-  Object.entries(SECCIONES).forEach(([panelId,secs])=>{
-    const panel=document.getElementById(panelId); if(!panel) return;
-    const cont = panelId==='mainPanel' ? panel : panel.firstElementChild;
-    const nav=document.createElement('nav'); nav.className='secnav'; nav.setAttribute('aria-label','Apartados');
-    nav.innerHTML=secs.map(([t,id])=>`<button type="button" data-ir="${id}">${t}</button>`).join('');
+  function partes(id){ const el=document.getElementById(id); if(!el) return []; const p=el.previousElementSibling; return (p&&p.classList.contains('section-head'))?[el,p]:[el]; }
+  const tabsBar=document.getElementById('tabsBar');
+  Object.entries(PESTANAS).forEach(([pid,tabs])=>{
+    const panel=document.getElementById(pid); if(!panel) return;
+    const cont = pid==='mainPanel' ? panel : panel.firstElementChild;
+    const nav=document.createElement('nav'); nav.className='vtabs'; nav.setAttribute('aria-label','Pestañas');
+    nav.innerHTML=tabs.map(([i,t],k)=>`<button type="button" data-k="${k}"><b aria-hidden="true">${i}</b>${t}</button>`).join('');
     cont.insertBefore(nav, cont.firstChild);
-    secs.forEach(([,id])=>{ const d=destino(id); if(d) d.setAttribute('data-va-sec',''); });
-    nav.addEventListener('click',e=>{
-      const b=e.target.closest('button[data-ir]'); if(!b) return;
-      const d=destino(b.dataset.ir); if(!d) return;
-      d.scrollIntoView({behavior:QUIETO?'auto':'smooth',block:'start'});
-      marcar(nav,b.dataset.ir);
-    });
-    NAVS.push({panel,nav,secs});
+    let actual=0;
+    // En una pestaña con pocos apartados, los plegados se abren solos (también cuando se vuelven a pintar)
+    function abrir(){
+      const ids=tabs[actual][2]; if(ids.length>3) return;
+      ids.forEach(id=>{ const el=document.getElementById(id); if(!el) return;
+        if(el.tagName==='DETAILS' && el.style.display!=='none') el.open=true;
+        el.querySelectorAll('details').forEach(d=>{ if(!d.parentElement.closest('details')) d.open=true; }); });
+    }
+    function ir(k){
+      actual=k;
+      tabs.forEach(([, ,ids],j)=>ids.forEach(id=>partes(id).forEach(e=>e.classList.toggle('va-oculto',j!==k))));
+      nav.querySelectorAll('button').forEach(b=>{ const on=+b.dataset.k===k; b.classList.toggle('on',on); b.setAttribute('aria-current',on?'page':'false'); });
+      abrir();
+    }
+    nav.addEventListener('click',e=>{ const b=e.target.closest('button[data-k]'); if(!b) return; ir(+b.dataset.k); scrollTo(0,0); showPanel(pid); });
+    let rr=0; new MutationObserver(()=>{ if(!rr) rr=requestAnimationFrame(()=>{ rr=0; abrir(); }); }).observe(cont,{childList:true,subtree:true});
+    ir(0);
+    // El técnico lleva las pestañas abajo; el JE ya tiene ahí su menú, así que en "Mis datos" van arriba
+    if(pid==='mainPanel'){
+      const colocar=()=>nav.classList.toggle('abajo', !tabsBar || tabsBar.style.display==='none');
+      colocar(); if(tabsBar) new MutationObserver(colocar).observe(tabsBar,{attributes:true,attributeFilter:['style']});
+    }
   });
-  function marcar(nav,id){
-    nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.ir===id));
-    const on=nav.querySelector('button.on'); if(on) on.scrollIntoView({block:'nearest',inline:'center',behavior:'auto'});
-  }
-  function actualizarNavs(){
-    NAVS.forEach(({panel,nav,secs})=>{
-      if(panel.style.display==='none') return;
-      secs.forEach(([,id])=>{ const b=nav.querySelector(`[data-ir="${id}"]`); if(b) b.hidden=vacio(id); });
-      // El apartado activo es el último cuyo título ya ha pasado por debajo de la barra
-      const lim=(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--va-top'))||58)+70;
-      let act=null;
-      secs.forEach(([,id])=>{ if(vacio(id)) return; const d=destino(id); if(d && d.getBoundingClientRect().top<=lim) act=id; });
-      if(!act){ const p=secs.find(([,id])=>!vacio(id)); act=p&&p[1]; }
-      const cur=nav.querySelector('button.on');
-      if(!cur || cur.dataset.ir!==act) marcar(nav,act);
-    });
-  }
-  let rafScroll=0;
-  addEventListener('scroll',()=>{ if(!rafScroll) rafScroll=requestAnimationFrame(()=>{rafScroll=0;actualizarNavs();}); },{passive:true});
 
   // ── Números que cuentan ──
   const SEL_NUM='.kpi-val,.hero-val,.other-val,.equipo-kpi-val,.ring-text,.va-cuenta';
@@ -9351,7 +9351,6 @@ function codvBuscar(){
     if(forzarPanel){ const p=forzarPanel; forzarPanel=null; entrada(p); procesar(p,true); }
     pend.forEach(n=>{ if(n.isConnected && n.offsetParent!==null) procesar(n,false); });
     pend.clear();
-    actualizarNavs();
   }
   new MutationObserver(ms=>{
     ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType===1) pend.add(n); }));
