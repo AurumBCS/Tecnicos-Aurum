@@ -8971,17 +8971,59 @@ function avisosPintarBoton(activos){
 let _avisosUltimaAlta = 0;
 document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState === 'visible' && AVISOS_MAT && Date.now() - _avisosUltimaAlta > 30*60*1000) avisosAlEntrar(true);
+  else if(document.visibilityState === 'visible' && AVISOS_MAT) avisosObligatorios();
 });
 async function avisosAlEntrar(renovar){
   _avisosUltimaAlta = Date.now();
   if(!renovar) avisosPintarBoton(false);
-  if(!avisosSoportados() || Notification.permission !== 'granted') return;
   try{
+    if(!avisosSoportados() || Notification.permission !== 'granted') return;
     const sub = await avisosSuscripcion();
     if(!sub) return;
     const d = await avisosPost('alta', {sub: sub.toJSON(), ua: navigator.userAgent.slice(0,40)});
     avisosPintarBoton(!!d.ok);
   }catch(e){}
+  finally{ avisosObligatorios(); }
+}
+
+// ── Avisos obligatorios para los técnicos (Gustavo, 07/12/2026) ──
+// El permiso lo controla el móvil y no se puede impedir que lo quiten, pero sin avisos activados el técnico
+// no puede usar la app: al entrar y al volver a ella se comprueba y, si faltan, sale esta pantalla.
+async function avisosObligatorios(){
+  const previa = document.getElementById('avisosBloqueo');
+  if(CURRENT_USER_TYPE !== 'tecnico' || !AVISOS_MAT){ if(previa) previa.remove(); return; }
+  let estado = 'ok';
+  try{
+    if(!avisosSoportados()) estado = (esIOS() && !esAppInstalada()) ? 'ios' : 'ok';   // navegador sin avisos: no se bloquea
+    else if(Notification.permission === 'denied') estado = 'bloqueado';
+    else if(Notification.permission !== 'granted' || !(await avisosSuscripcion())) estado = 'apagado';
+  }catch(e){ estado = 'ok'; }
+  if(estado === 'ok'){ if(previa) previa.remove(); return; }
+  const ov = previa || document.createElement('div');
+  ov.id = 'avisosBloqueo';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99998;background:var(--bg,#0a0a0a);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Outfit,sans-serif';
+  const pasos = estado === 'ios'
+    ? `En iPhone los avisos solo funcionan con la app en la pantalla de inicio:<ol style="text-align:left;margin:10px 0 0;padding-left:20px;line-height:1.6"><li>En Safari, pulsa <b>Compartir</b> (el cuadrado con la flecha).</li><li>Elige <b>«Añadir a pantalla de inicio»</b>.</li><li>Abre la app desde ese icono y pulsa <b>Activar avisos</b>.</li></ol>`
+    : estado === 'bloqueado'
+    ? `Los avisos están <b>bloqueados</b> en este móvil. Actívalos en los ajustes:<ul style="text-align:left;margin:10px 0 0;padding-left:20px;line-height:1.6"><li><b>Android (Chrome):</b> el candado junto a la dirección → Permisos → Notificaciones → Permitir. Si usas la app instalada: Ajustes → Aplicaciones → Aurum → Notificaciones.</li><li><b>iPhone:</b> Ajustes → Notificaciones → Aurum → Permitir notificaciones.</li></ul>Después pulsa <b>Ya los he activado</b>.`
+    : `Para usar la app tienes que tener los <b>avisos activados</b>: te avisamos de los mantenimientos con <b>riesgo de RM</b> al empezarlos y de lo importante del día.`;
+  ov.innerHTML = `<div style="max-width:380px;width:100%;text-align:center;color:var(--text,#eee)">
+    <div style="font-size:2.6rem">🔔</div>
+    <div style="font-weight:800;color:var(--gold2,#e8c96a);font-size:1.1rem;margin:6px 0 10px">Activa los avisos para continuar</div>
+    <div style="font-size:.86rem;line-height:1.55">${pasos}</div>
+    ${estado === 'ios' ? '' : `<button id="avBloqOn" style="margin-top:18px;width:100%;border:0;border-radius:12px;padding:14px;font-size:1rem;font-weight:800;color:#0a0a0a;background:linear-gradient(135deg,#7a5c10,#c9a84c);cursor:pointer">${estado === 'bloqueado' ? 'Ya los he activado' : 'Activar avisos'}</button>`}
+    <div id="avBloqMsg" style="color:var(--muted,#999);font-size:.74rem;margin-top:10px;min-height:1em"></div>
+    <button onclick="doLogout()" style="margin-top:14px;background:none;border:0;color:var(--muted,#999);font-size:.74rem;text-decoration:underline;cursor:pointer">Salir</button>
+  </div>`;
+  if(!previa) document.body.appendChild(ov);
+  const b = ov.querySelector('#avBloqOn');
+  if(b) b.onclick = async () => {
+    const m = ov.querySelector('#avBloqMsg'); m.textContent = 'Activando…';
+    try{
+      if(Notification.permission === 'denied'){ m.textContent = 'Siguen bloqueados: actívalos en los ajustes y vuelve a pulsar.'; return; }
+      if(await avisosActivar()) avisosObligatorios(); else m.textContent = '';
+    }catch(e){ m.textContent = 'Error: ' + e.message; }
+  };
 }
 async function avisosActivar(){
   if(!avisosSoportados()){
@@ -9027,7 +9069,7 @@ async function abrirAvisos(){
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${activos
         ? `<button id="avPrueba" class="topbar-logout" style="flex:1;color:var(--gold);border-color:var(--gold3)">Probar aviso</button>
-           <button id="avOff" class="topbar-logout" style="flex:1">Desactivar</button>`
+           ${tipo === 'tecnico' ? '' : '<button id="avOff" class="topbar-logout" style="flex:1">Desactivar</button>'}`
         : `<button id="avOn" class="topbar-logout" style="flex:1;color:#0a0a0a;background:linear-gradient(135deg,#7a5c10,#c9a84c);border:none;font-weight:800">Activar avisos</button>`}
       <button id="avCerrar" class="topbar-logout" style="flex:1">Cerrar</button>
     </div>
@@ -9056,6 +9098,7 @@ function doLogout(){
   FICHAJE_ID=null; FICHAJE_NOMBRE=null; FICHAJE_HOY={}; FICHAJE_HOY_CARGADO=false;
   CUMPH_DNI=''; Object.keys(CUMPH_CACHE).forEach(k=>delete CUMPH_CACHE[k]);
   AVISOS_MAT=''; AVISOS_DNI=''; document.getElementById('avisosBtn').style.display='none';
+  { const bq = document.getElementById('avisosBloqueo'); if(bq) bq.remove(); }
   CF={mat:'',dni:'',datos:null,filtro:'nofichan',motivo:'',busca:'',cambios:{},hoy:null};
   CF_EDITAR.clear();
   cfCerrarAsistente();
