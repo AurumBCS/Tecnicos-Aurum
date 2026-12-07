@@ -477,6 +477,63 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
 .cf-tag{font-size:.55rem;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(74,144,226,.15);color:#7fb2ee;white-space:nowrap}
 .cf-hoy details{margin-top:8px;font-size:.66rem;color:var(--muted)}
 .cf-hoy summary{cursor:pointer;color:var(--gold2);font-weight:700}
+/* ══ Capa visual (07/12/2026): menú abajo en el móvil, accesos a cada apartado, anillos y animaciones ══ */
+.tab-btn .tb-ico{font-size:1rem;line-height:1}
+.tab-btn .tb-corto{display:none}
+.tab-btn{display:flex;align-items:center;justify-content:center;gap:6px}
+@media(max-width:899px){
+  #appScreen{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .tabs-bar{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:150;
+    border:1px solid var(--border2);border-radius:18px;padding:5px;gap:2px;
+    background:rgba(17,17,17,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.65)}
+  .tab-btn{flex-direction:column;gap:3px;padding:7px 2px 6px;font-size:.56rem;letter-spacing:.02em;text-transform:none;
+    border:none;border-radius:13px;min-width:0;transition:background .25s,color .25s,transform .1s}
+  .tab-btn:active{transform:scale(.94)}
+  .tab-btn .tb-ico{font-size:1.25rem;transition:transform .25s}
+  .tab-btn.active{background:rgba(201,168,76,.15);border:none}
+  .tab-btn.active .tb-ico{transform:translateY(-2px) scale(1.08)}
+  .tab-btn .tb-largo{display:none}.tab-btn .tb-corto{display:inline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+}
+/* Accesos rápidos a los apartados de cada pantalla */
+.secnav{position:sticky;top:var(--va-top,58px);z-index:90;display:flex;gap:6px;overflow-x:auto;padding:8px 2px 10px;margin:-4px 0 4px;
+  background:linear-gradient(var(--bg) 75%,rgba(10,10,10,0));scrollbar-width:none}
+.secnav::-webkit-scrollbar{display:none}
+.secnav button{flex:none;border:1px solid var(--border2);background:var(--s1);color:var(--muted);border-radius:20px;padding:6px 12px;
+  font:600 .7rem var(--font);cursor:pointer;transition:background .25s,color .25s,transform .1s}
+.secnav button:active{transform:scale(.95)}
+.secnav button.on{color:#0a0a0a;background:linear-gradient(135deg,var(--gold3),var(--gold2));border-color:transparent}
+.secnav button[hidden]{display:none}
+[data-va-sec]{scroll-margin-top:calc(var(--va-top,58px) + 56px)}
+/* KPIs en anillo */
+.kpi-anillo{position:relative;width:74px;height:74px;margin:4px auto 6px}
+.kpi-anillo svg{width:100%;height:100%;transform:rotate(-90deg)}
+.kpi-anillo .ka-fondo{fill:none;stroke:var(--dim);stroke-width:6}
+.kpi-anillo .ka-val{fill:none;stroke-width:6;stroke-linecap:round;transition:stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1)}
+.kpi-anillo.ok .ka-val{stroke:var(--green2)}.kpi-anillo.warn .ka-val{stroke:var(--orange)}.kpi-anillo.bad .ka-val{stroke:#e05a4a}.kpi-anillo.oro .ka-val{stroke:var(--gold2)}
+.kpi-anillo .kpi-val{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.95rem;white-space:nowrap}
+.kpi-anillo .kpi-unit{font-size:.6rem}
+.kpi-card .kpi-tap{position:static;text-align:right;margin-top:4px}
+.equipo-kpi .kpi-anillo{width:66px;height:66px;margin:4px auto 2px}
+/* Entradas y cambios */
+@keyframes vaEntra{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.va-entra{animation:vaEntra .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vaFlash{0%{box-shadow:0 0 0 0 rgba(232,201,106,.55)}100%{box-shadow:0 0 0 12px rgba(232,201,106,0)}}
+.va-flash{animation:vaFlash .9s ease-out}
+.kpi-card,.hero-card,.other-card,.summary-card,.equipo-kpi{transition:transform .15s,box-shadow .25s,border-color .25s}
+@media(hover:hover){.kpi-card:hover,.hero-card:hover,.other-card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.45)}}
+.hero-card,.summary-card,.kpi-card{background:linear-gradient(160deg,#151309 0%,var(--s1) 55%)}
+#vaConfeti{position:fixed;inset:0;pointer-events:none;z-index:10000}
+/* PC: más ancho y más columnas */
+@media(min-width:900px){
+  #mainPanel,#detailPanel,#jrDetailPanel{max-width:1040px!important}
+  #equipoPanel>div,#jrPanel>div{max-width:1040px!important}
+  .kpi-grid{grid-template-columns:repeat(6,1fr)}
+  .other-grid{grid-template-columns:repeat(7,1fr)}
+  .equipo-kpis{grid-template-columns:repeat(6,1fr)}
+  .tabs-bar{justify-content:center;gap:4px}
+  .tab-btn{flex:0 1 auto;padding:12px 16px}
+}
+@media(prefers-reduced-motion:reduce){.va-entra,.va-flash{animation:none}.kpi-anillo .ka-val{transition:none}}
 </style>
 </head>
 <body>
@@ -538,19 +595,19 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
 
   <!-- Tabs (solo visibles para JE y JR) -->
   <div class="tabs-bar" id="tabsBar" style="display:none">
-    <button class="tab-btn" id="tabMisDatos" onclick="switchTab(&#39;misDatos&#39;)">Mis datos</button>
-    <button class="tab-btn" id="tabEquipo" onclick="switchTab(&#39;equipo&#39;)">Mi equipo</button>
-    <button class="tab-btn" id="tabConfirmaciones" onclick="abrirConfirmaciones()" style="color:var(--gold3);">📲 Confirmaciones (WhatsApp)</button>
-    <button class="tab-btn" id="tabConfirmacionesSMS" onclick="abrirConfirmacionesSMS('je')" style="color:var(--gold3);">💬 Confirmaciones WhatsApp</button>
-    <button class="tab-btn" id="tabCodVenta" onclick="abrirCodVenta()" style="color:var(--gold3);">🛒 Codificar venta</button>
+    <button class="tab-btn" id="tabMisDatos" onclick="switchTab(&#39;misDatos&#39;)"><span class="tb-ico">👤</span><span class="tb-largo">Mis datos</span><span class="tb-corto">Mis datos</span></button>
+    <button class="tab-btn" id="tabEquipo" onclick="switchTab(&#39;equipo&#39;)"><span class="tb-ico">👥</span><span class="tb-largo">Mi equipo</span><span class="tb-corto">Mi equipo</span></button>
+    <button class="tab-btn" id="tabConfirmaciones" onclick="abrirConfirmaciones()" style="color:var(--gold3);"><span class="tb-ico">📲</span><span class="tb-largo">Confirmaciones (WhatsApp)</span><span class="tb-corto">App PC</span></button>
+    <button class="tab-btn" id="tabConfirmacionesSMS" onclick="abrirConfirmacionesSMS('je')" style="color:var(--gold3);"><span class="tb-ico">💬</span><span class="tb-largo">Confirmaciones WhatsApp</span><span class="tb-corto">Confirmar</span></button>
+    <button class="tab-btn" id="tabCodVenta" onclick="abrirCodVenta()" style="color:var(--gold3);"><span class="tb-ico">🛒</span><span class="tb-largo">Codificar venta</span><span class="tb-corto">Codificar</span></button>
   </div>
   <!-- Tabs para JR -->
   <div class="tabs-bar" id="tabsBarJR" style="display:none">
-    <button class="tab-btn active" id="tabJEs" onclick="switchTab(&#39;jes&#39;)">Jefes de equipo</button>
-    <button class="tab-btn" id="tabUso" onclick="switchTab(&#39;uso&#39;)">Uso de la app</button>
-    <button class="tab-btn" id="tabUsoSms" style="display:none" onclick="switchTab(&#39;usoSms&#39;)">📲 Uso confirmaciones</button>
-    <button class="tab-btn" id="tabAgenda" style="display:none" onclick="switchTab(&#39;agenda&#39;)">🕗 Agenda 8:00</button>
-    <button class="tab-btn" id="tabAnexos" style="display:none" onclick="switchTab(&#39;anexos&#39;)">📤 Anexos, altas y bajas</button>
+    <button class="tab-btn active" id="tabJEs" onclick="switchTab(&#39;jes&#39;)"><span class="tb-ico">👔</span><span class="tb-largo">Jefes de equipo</span><span class="tb-corto">Equipos</span></button>
+    <button class="tab-btn" id="tabUso" onclick="switchTab(&#39;uso&#39;)"><span class="tb-ico">📊</span><span class="tb-largo">Uso de la app</span><span class="tb-corto">Uso app</span></button>
+    <button class="tab-btn" id="tabUsoSms" style="display:none" onclick="switchTab(&#39;usoSms&#39;)"><span class="tb-ico">📲</span><span class="tb-largo">Uso confirmaciones</span><span class="tb-corto">Confirm.</span></button>
+    <button class="tab-btn" id="tabAgenda" style="display:none" onclick="switchTab(&#39;agenda&#39;)"><span class="tb-ico">🕗</span><span class="tb-largo">Agenda 8:00</span><span class="tb-corto">Agenda</span></button>
+    <button class="tab-btn" id="tabAnexos" style="display:none" onclick="switchTab(&#39;anexos&#39;)"><span class="tb-ico">📤</span><span class="tb-largo">Anexos, altas y bajas</span><span class="tb-corto">Altas</span></button>
   </div>
 
   <!-- Panel técnico normal -->
@@ -952,6 +1009,10 @@ function abrirCargaExcel(){
   window.open(url, '_blank');
 }
 const FICHAJE_SHEET_DRIVE_URL = "https://docs.google.com/spreadsheets/d/1vPjN71Ss7PPm_5sstr2NVQdOAwvK-Fm3n5aYO3WsrpM/edit";
+// Fichajes ocultos (decisión de Gustavo, 07/12/2026: de momento no se usan). Siguen solo para las
+// cuentas de Control de fichajes y las administrativas. Volver a mostrarlos: poner true.
+const FICHAJES_VISIBLES = false;
+function fichajesOcultos(){ return !FICHAJES_VISIBLES && !['control-fichajes','fichaje-admin'].includes(CURRENT_USER_TYPE); }
 const FICHAJE_TECNICOS_HABILITADO = false; // Cambiar a true cuando se active el fichaje para técnicos (tras la prueba piloto con JE/JR)
 const VACACIONES_DOCS_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vR9A0fhBk2ViKKewyKP8rJz364_MsEwi8CD_DEIjokUAeZiJzieR1k3KuZm6Kx9B68YrNTtalq8peFn/pub?output=csv";
 // Coordinadores y JEs precargados — AUTH_DATA nunca está vacío aunque falle el endpoint
@@ -1085,6 +1146,11 @@ const OTHER_KEYS=[
 function getStatus(cfg,val){
   if(cfg.max!==undefined) return val<=cfg.max?'ok':'bad';
   return val>=cfg.min?'ok':val>=cfg.min*.96?'warn':'bad';
+}
+// Anillo para los KPIs (lo usan las tarjetas del técnico, del JE y el resumen del coordinador)
+function kpiAnillo(pct,cls,inner){
+  const c=2*Math.PI*26, p=Math.max(0,Math.min(100,+pct||0)), off=c*(1-p/100);
+  return `<div class="kpi-anillo ${cls}"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ka-fondo" cx="32" cy="32" r="26"/><circle class="ka-val" cx="32" cy="32" r="26" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg><div class="kpi-val ${cls}">${inner}</div></div>`;
 }
 function getBarPct(cfg,val){
   if(cfg.max!==undefined) return val===0?100:0;
@@ -1740,6 +1806,11 @@ function renderMain(tec, returnToEquipo=false){
       ${badN>0?` · <span class="bad-txt">${badN} por debajo</span>`:''}
       <br>${tec.lab} laborables · ${tec.nombre.trim().split(' ')[0]}</p>
     </div>`;
+  // Confeti una vez al día cuando cumple el 80 % de los objetivos (capa visual, 07/12/2026)
+  try{
+    const kc='vaConfeti_'+tec.id, hoy=new Date().toISOString().slice(0,10);
+    if(pct>=80 && window.vaConfeti && localStorage.getItem(kc)!==hoy){ localStorage.setItem(kc,hoy); setTimeout(window.vaConfeti,900); }
+  }catch(e){}
 
   // KPIs
   document.getElementById('kpiGrid').innerHTML=KPI_CONFIG.map(k=>{
@@ -1779,10 +1850,9 @@ function renderMain(tec, returnToEquipo=false){
     return`<div class="kpi-card ${s} fade-up" ${clickFn} style="position:relative">
       <span class="kpi-icon">${k.icon}</span>
       <div class="kpi-name">${k.label}</div>
-      <div class="kpi-val ${s}">${disp}<span class="kpi-unit">${k.unit}</span></div>
+      ${kpiAnillo(bp,s,`${disp}<span class="kpi-unit">${k.unit}</span>`)}
       <div class="kpi-target">${tgt}</div>
       <div class="kpi-status ${s}">${statusLabel(s)}</div>
-      <div class="kpi-bar"><div class="kpi-bar-fill ${s}" style="width:${bp}%"></div></div>
       ${tapHint}
       ${extraContent}
     </div>`;
@@ -1864,10 +1934,9 @@ function renderEquipoPanel(jeId){
     return`<div class="kpi-card ${s} fade-up" ${clickAttr}>
       <span class="kpi-icon">${k.icon}</span>
       <div class="kpi-name">${k.label}</div>
-      <div class="kpi-val ${s}">${disp}<span class="kpi-unit">${k.unit}</span></div>
+      ${kpiAnillo(bp,s,`${disp}<span class="kpi-unit">${k.unit}</span>`)}
       <div class="kpi-target">Obj: ≥ ${k.min}${k.unit}</div>
       <div class="kpi-status ${s}">${statusLabel(s)}</div>
-      <div class="kpi-bar"><div class="kpi-bar-fill ${s}" style="width:${bp}%"></div></div>
       ${tap}
     </div>`;
   }).join('');
@@ -2274,19 +2343,21 @@ function renderJRPanel(soloZonas){
   const globalAv=calcAvg(allTecs);
   const glvG=getGrade(globalAv.mlv||0);
   const gmabG=getGrade(globalAv.mab||0);
-  document.getElementById('jrResumen').innerHTML=`
-    <div class="equipo-kpi"><div class="equipo-kpi-name">ML-V global</div>
-      <div class="equipo-kpi-val" style="color:${gradeColor(glvG)}">${(globalAv.mlv||0).toFixed(2)}</div></div>
-    <div class="equipo-kpi"><div class="equipo-kpi-name">MA+B global</div>
-      <div class="equipo-kpi-val" style="color:${gradeColor(gmabG)}">${(globalAv.mab||0).toFixed(2)}</div></div>
-    <div class="equipo-kpi"><div class="equipo-kpi-name">%RM global</div>
-      <div class="equipo-kpi-val" style="color:${(globalAv.pRM||0)>=87.5?'var(--green2)':'#e05a4a'}">${(globalAv.pRM||0).toFixed(1)}%</div></div>
-    <div class="equipo-kpi"><div class="equipo-kpi-name">%Cum global</div>
-      <div class="equipo-kpi-val" style="color:${(globalAv.pCum||0)>=90?'var(--green2)':'#e05a4a'}">${(globalAv.pCum||0).toFixed(1)}%</div></div>
-    <div class="equipo-kpi"><div class="equipo-kpi-name">Conv global</div>
-      <div class="equipo-kpi-val" style="color:${(globalAv.conv||0)>=15?'var(--green2)':'#e05a4a'}">${(globalAv.conv||0).toFixed(1)}%</div></div>
-    <div class="equipo-kpi"><div class="equipo-kpi-name">Técnicos</div>
-      <div class="equipo-kpi-val" style="color:var(--gold2)">${allTecs.length}</div></div>`;
+  // Resumen global en anillos (07/12/2026): el anillo se llena según el objetivo, como en las tarjetas de KPI
+  const _jrA=(nombre,val,dec,unit,min,cls)=>{
+    const pct=Math.min(100,Math.round(val/(min*1.12)*100));
+    const c=cls||(val>=min?'ok':'bad');
+    return `<div class="equipo-kpi"><div class="equipo-kpi-name">${nombre}</div>${kpiAnillo(pct,c,`${val.toFixed(dec)}${unit?`<span class="kpi-unit">${unit}</span>`:''}`)}</div>`;
+  };
+  const _grCls=g=>g==='best'?'ok':g==='good'?'oro':g==='ok'?'warn':'bad';
+  document.getElementById('jrResumen').innerHTML=
+    _jrA('ML-V global',globalAv.mlv||0,2,'',7,_grCls(glvG))+
+    _jrA('MA+B global',globalAv.mab||0,2,'',8,_grCls(gmabG))+
+    _jrA('%RM global',globalAv.pRM||0,1,'%',87.5)+
+    _jrA('%Cum global',globalAv.pCum||0,1,'%',90)+
+    _jrA('Conv global',globalAv.conv||0,1,'%',15)+
+    `<div class="equipo-kpi"><div class="equipo-kpi-name">Técnicos</div>
+      <div class="equipo-kpi-val" style="color:var(--gold2);font-size:1.8rem;margin-top:18px">${allTecs.length}</div></div>`;
 
   // Rankings de la empresa: mantenimientos, ventas, conversión, 20%
   const JR_RANKING_BOTONES=[
@@ -6078,7 +6149,11 @@ function fichajeEnCooldown(mat){
 function pintarBotonFichaje(){
   const btn=document.getElementById('fichajeBtn');
   if(!btn) return;
-  if(CURRENT_USER_TYPE==='desactivado'){ btn.style.display='none'; return; }
+  if(CURRENT_USER_TYPE==='desactivado' || fichajesOcultos()){
+    btn.style.display='none';
+    const barra=document.getElementById('fichajeComidaBar'); if(barra) barra.style.display='none';
+    return;
+  }
   if(!FICHAJE_ID) return;
   if(CURRENT_USER_TYPE==='tecnico' && !FICHAJE_TECNICOS_HABILITADO){
     btn.style.display='none';
@@ -6595,6 +6670,7 @@ async function descargarInformePDF(mat, mes){
 function renderFichajeJR(containerId){
   const container=document.getElementById(containerId);
   if(!container) return;
+  if(fichajesOcultos()){ container.innerHTML=''; return; }
   FICHAJE_CONTAINER_ACTIVO=containerId;
   const fechaVista=FICHAJE_FECHA_VISTA || hoyISOFichaje();
   const esHoy=fechaVista===hoyISOFichaje();
@@ -8191,8 +8267,8 @@ async function doLogin(){
   FICHAJE_FECHA_VISTA=null;
   FICHAJE_HOY_CARGADO=false;
   // El botón usa el endpoint ligero (solo su estado); el Gantt completo solo lo piden JR/administrativas.
-  loadFichajeHoy().then(()=>pintarBotonFichaje());
-  if(CURRENT_USER_TYPE==='jr' || CURRENT_USER_TYPE==='fichaje-admin'){
+  if(!fichajesOcultos()) loadFichajeHoy().then(()=>pintarBotonFichaje());
+  if(!fichajesOcultos() && (CURRENT_USER_TYPE==='jr' || CURRENT_USER_TYPE==='fichaje-admin')){
     loadFichajeVista().then(()=>{
       if(CURRENT_USER_TYPE==='jr') renderFichajeJR('jrFichajeContainer');
       else renderFichajeJR('fichajeAdminContainer');
@@ -8394,8 +8470,8 @@ async function doRefreshData(auto=false){
       loadCumplimiento(),
       loadRM(MES_SELECCIONADO||mesActualNombre()),
       loadRMAnalisis(MES_SELECCIONADO||mesActualNombre()),
-      loadFichajeHoy(),
-      loadFichajeVista()
+      fichajesOcultos() ? null : loadFichajeHoy(),
+      fichajesOcultos() ? null : loadFichajeVista()
     ]);
 
     // CURRENT_TEC apunta a la fila vieja: se busca la nueva por matricula
@@ -9117,5 +9193,197 @@ function codvBuscar(){
   h+=`<div style="background:var(--s1);border:1px solid var(--border);border-radius:12px;overflow:hidden">`+res.slice(0,80).map(([c,d])=>`<div style="padding:8px 12px;border-bottom:1px solid var(--border);display:flex;gap:10px"><span style="color:var(--gold2);font-weight:800;font-family:monospace;font-size:.74rem;min-width:92px">${codvEsc(c)}</span><span style="color:var(--text);font-size:.72rem">${codvEsc(d)}</span></div>`).join('')+`</div>`;
   return h;
 }
+</script>
+<script>
+// ══ Capa visual (07/12/2026) ══
+// Solo cambia cómo se ve: cuenta los números hacia arriba, llena barras y anillos, hace entrar las tarjetas
+// y pone los accesos rápidos a cada apartado. No toca datos ni cálculos.
+(function(){
+  const QUIETO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const app = document.getElementById('appScreen');
+  if(!app) return;
+
+  // Altura de la barra de arriba, para que los accesos rápidos se peguen justo debajo
+  function medirTop(){ const t=document.querySelector('.topbar'); if(t) document.documentElement.style.setProperty('--va-top',(t.offsetHeight||58)+'px'); }
+  addEventListener('resize',medirTop); setTimeout(medirTop,500);
+
+  // ── Accesos rápidos por pantalla ──
+  const SECCIONES = {
+    mainPanel:[['🛒 Ventas','ventasMain'],['⚡ Producción','prodMain'],['🗺️ Ruta','mananaMain'],['📊 KPIs','heroMetrics'],['📄 Docs','docsPendientesMain'],['🚗 Coche y vacaciones','flotaMain']],
+    equipoPanel:[['⚡ Producción','equipoProd'],['📋 Plan PR','equipoPlanPR'],['✅ Hoy','equipoCumpHoy'],['💬 Confirmaciones','equipoConfirmaciones'],['📊 KPIs','equipoHero'],['🏆 Rankings','equipoRankings'],['🛠️ RM','equipoRMGlobal'],['📄 Docs','equipoDocsContainer'],['👷 Técnicos','tecList'],['🌴 Vacaciones','equipoVacacionesEquipoContainer']],
+    jrPanel:[['🌍 Resumen','jrResumen'],['🏆 Rankings','jrRankings'],['👔 Jefes de equipo','jeList'],['⭐ Medallia','medalliaCoordContainer'],['🧮 Pre-conteo','jrPreconteoDet']]
+  };
+  const NAVS = [];
+  function destino(id){
+    const el=document.getElementById(id); if(!el) return null;
+    // Apunta al título del apartado si va justo antes
+    const prev=el.previousElementSibling;
+    return (prev && prev.classList.contains('section-head')) ? prev : el;
+  }
+  function vacio(id){
+    const el=document.getElementById(id);
+    return !el || el.style.display==='none' || !el.innerHTML.trim() || el.offsetHeight<4;
+  }
+  Object.entries(SECCIONES).forEach(([panelId,secs])=>{
+    const panel=document.getElementById(panelId); if(!panel) return;
+    const cont = panelId==='mainPanel' ? panel : panel.firstElementChild;
+    const nav=document.createElement('nav'); nav.className='secnav'; nav.setAttribute('aria-label','Apartados');
+    nav.innerHTML=secs.map(([t,id])=>`<button type="button" data-ir="${id}">${t}</button>`).join('');
+    cont.insertBefore(nav, cont.firstChild);
+    secs.forEach(([,id])=>{ const d=destino(id); if(d) d.setAttribute('data-va-sec',''); });
+    nav.addEventListener('click',e=>{
+      const b=e.target.closest('button[data-ir]'); if(!b) return;
+      const d=destino(b.dataset.ir); if(!d) return;
+      d.scrollIntoView({behavior:QUIETO?'auto':'smooth',block:'start'});
+      marcar(nav,b.dataset.ir);
+    });
+    NAVS.push({panel,nav,secs});
+  });
+  function marcar(nav,id){
+    nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.ir===id));
+    const on=nav.querySelector('button.on'); if(on) on.scrollIntoView({block:'nearest',inline:'center',behavior:'auto'});
+  }
+  function actualizarNavs(){
+    NAVS.forEach(({panel,nav,secs})=>{
+      if(panel.style.display==='none') return;
+      secs.forEach(([,id])=>{ const b=nav.querySelector(`[data-ir="${id}"]`); if(b) b.hidden=vacio(id); });
+      // El apartado activo es el último cuyo título ya ha pasado por debajo de la barra
+      const lim=(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--va-top'))||58)+70;
+      let act=null;
+      secs.forEach(([,id])=>{ if(vacio(id)) return; const d=destino(id); if(d && d.getBoundingClientRect().top<=lim) act=id; });
+      if(!act){ const p=secs.find(([,id])=>!vacio(id)); act=p&&p[1]; }
+      const cur=nav.querySelector('button.on');
+      if(!cur || cur.dataset.ir!==act) marcar(nav,act);
+    });
+  }
+  let rafScroll=0;
+  addEventListener('scroll',()=>{ if(!rafScroll) rafScroll=requestAnimationFrame(()=>{rafScroll=0;actualizarNavs();}); },{passive:true});
+
+  // ── Números que cuentan ──
+  const SEL_NUM='.kpi-val,.hero-val,.other-val,.equipo-kpi-val,.ring-text,.va-cuenta';
+  const VISTO=new WeakMap();      // elemento → texto ya animado
+  const PREVIO=new Map();         // clave estable → número anterior (para animar desde el valor viejo al refrescar)
+  const META=new WeakMap();       // nodo o barra en plena animación → su valor final de verdad
+  function nodoNum(el){
+    const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+    let n; while((n=w.nextNode())){ if(/\d/.test(n.nodeValue)) return n; }
+    return null;
+  }
+  function clave(el){
+    const c=el.closest('[id]'); const lista=c?c.querySelectorAll(SEL_NUM):[];
+    return (c?c.id:'')+'#'+Array.prototype.indexOf.call(lista,el);
+  }
+  function cuenta(el,forzar){
+    const tn=nodoNum(el); if(!tn) return;
+    const txt=META.has(tn)?META.get(tn):tn.nodeValue;
+    if(!forzar && VISTO.get(el)===txt) return;
+    VISTO.set(el,txt);
+    const m=txt.match(/-?\d+(?:[.,]\d+)?/); if(!m) return;
+    const tok=m[0], coma=tok.includes(','), dec=(tok.split(/[.,]/)[1]||'').length;
+    const fin=parseFloat(tok.replace(',','.')); if(!isFinite(fin)) return;
+    const k=clave(el), ant=PREVIO.get(k); PREVIO.set(k,fin);
+    if(QUIETO) return;
+    if(!forzar && ant===fin) return;
+    const ini = (forzar || ant===undefined) ? 0 : ant;
+    if(!forzar && ant!==undefined){ const card=el.closest('.kpi-card,.hero-card,.other-card,.equipo-kpi'); if(card){ card.classList.remove('va-flash'); void card.offsetWidth; card.classList.add('va-flash'); } }
+    const pre=txt.slice(0,m.index), post=txt.slice(m.index+tok.length), t0=performance.now(), dur=900;
+    const yo={}; META.set(tn,txt); META.set(el,yo);
+    (function paso(t){
+      if(!tn.parentNode || META.get(el)!==yo){ return; }
+      const p=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-p,3);
+      if(p>=1){ tn.nodeValue=txt; META.delete(tn); return; }
+      let s=(ini+(fin-ini)*e).toFixed(dec); if(coma) s=s.replace('.',',');
+      tn.nodeValue=pre+s+post;
+      requestAnimationFrame(paso);
+    })(t0);
+  }
+
+  // ── Anillos y barras que se llenan ──
+  const VISTO_G=new WeakMap();
+  function anillo(c,forzar){
+    const fin=c.getAttribute('stroke-dashoffset'); const tot=parseFloat(c.getAttribute('stroke-dasharray'));
+    if(fin==null || !isFinite(tot)) return;
+    if(!forzar && VISTO_G.get(c)===fin) return; VISTO_G.set(c,fin);
+    if(QUIETO) return;
+    const tr=c.style.transition; c.style.transition='none'; c.style.strokeDashoffset=tot;
+    void c.getBoundingClientRect();
+    c.style.transition=tr&&tr!=='none'?tr:'stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1)';
+    requestAnimationFrame(()=>{ c.style.strokeDashoffset=fin; });
+  }
+  function barra(b,forzar){
+    const w=META.has(b)?META.get(b):b.style.width; if(!w || !/%$/.test(w)) return;
+    if(b.children.length || b.offsetHeight>16 || b.offsetHeight===0) return;
+    if(!forzar && VISTO_G.get(b)===w) return; VISTO_G.set(b,w);
+    if(QUIETO) return;
+    META.set(b,w);
+    const tr=b.style.transition; b.style.transition='none'; b.style.width='0%';
+    void b.offsetWidth;
+    b.style.transition=tr&&tr!=='none'?tr:'width 1s cubic-bezier(.2,.8,.2,1)';
+    requestAnimationFrame(()=>{ b.style.width=w; META.delete(b); });
+  }
+
+  // ── Tarjetas que entran en cascada ──
+  const SEL_CARD='.kpi-card,.hero-card,.other-card,.summary-card,.equipo-kpi,.je-card,#equipoRankings>button,#jrRankings>button';
+  function entrada(raiz){
+    if(QUIETO) return;
+    let i=0;
+    raiz.querySelectorAll(SEL_CARD).forEach(c=>{
+      if(c.offsetParent===null) return;
+      c.classList.remove('va-entra'); void c.offsetWidth;
+      c.style.animationDelay=Math.min(i++*45,600)+'ms';
+      c.classList.add('va-entra');
+    });
+  }
+
+  function procesar(raiz,forzar){
+    if(!raiz || !raiz.querySelectorAll) return;
+    const lista = raiz.matches && raiz.matches(SEL_NUM) ? [raiz] : [];
+    lista.concat([...raiz.querySelectorAll(SEL_NUM)]).forEach(el=>{ if(el.offsetParent!==null) cuenta(el,forzar); });
+    raiz.querySelectorAll('circle[stroke-dashoffset]').forEach(c=>anillo(c,forzar));
+    raiz.querySelectorAll('[style*="width"]').forEach(b=>barra(b,forzar));
+  }
+
+  // Se agrupan los cambios de pantalla y los repintados en un solo paso por fotograma
+  let pend=new Set(), forzarPanel=null, raf=0;
+  function programar(){ if(!raf) raf=requestAnimationFrame(vaciar); }
+  function vaciar(){
+    raf=0;
+    if(forzarPanel){ const p=forzarPanel; forzarPanel=null; entrada(p); procesar(p,true); }
+    pend.forEach(n=>{ if(n.isConnected && n.offsetParent!==null) procesar(n,false); });
+    pend.clear();
+    actualizarNavs();
+  }
+  new MutationObserver(ms=>{
+    ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType===1) pend.add(n); }));
+    if(pend.size) programar();
+  }).observe(app,{childList:true,subtree:true});
+
+  // Al cambiar de pantalla se repite la animación completa, como en los ejemplos
+  if(typeof window.showPanel==='function'){
+    const orig=window.showPanel;
+    window.showPanel=function(id){
+      const r=orig.apply(this,arguments);
+      const p=document.getElementById(id);
+      if(p){ forzarPanel=p; medirTop(); programar(); }
+      return r;
+    };
+  }
+
+  // ── Confeti ──
+  window.vaConfeti=function(){
+    if(QUIETO || document.getElementById('vaConfeti')) return;
+    const cv=document.createElement('canvas'); cv.id='vaConfeti'; document.body.appendChild(cv);
+    const W=cv.width=innerWidth, H=cv.height=innerHeight, ctx=cv.getContext('2d');
+    const col=['#e8c96a','#c9a84c','#3daa6e','#f0e6c8','#d4831a'];
+    const ps=Array.from({length:120},()=>({x:W/2+(Math.random()-.5)*W*.3,y:H*.35,vx:(Math.random()-.5)*11,vy:-Math.random()*11-4,r:Math.random()*6+3,c:col[Math.random()*col.length|0],a:Math.random()*6,va:(Math.random()-.5)*.3}));
+    const t0=performance.now();
+    (function f(t){
+      ctx.clearRect(0,0,W,H);
+      ps.forEach(p=>{ p.vy+=.32; p.x+=p.vx; p.y+=p.vy; p.a+=p.va; ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.a); ctx.fillStyle=p.c; ctx.fillRect(-p.r/2,-p.r/4,p.r,p.r/2); ctx.restore(); });
+      if(t-t0<2600) requestAnimationFrame(f); else cv.remove();
+    })(t0);
+  };
+})();
+
 </script>
 </body></html>
