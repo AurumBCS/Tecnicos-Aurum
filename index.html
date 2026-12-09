@@ -5432,11 +5432,11 @@ function vdPintar(contId){
         <button onclick="vdCant(${i},-1,'${contId}')" style="${btn('none','var(--text)')};padding:4px 10px">−</button><b>${x.cant}</b>
         <button onclick="vdCant(${i},1,'${contId}')" style="${btn('none','var(--text)')};padding:4px 10px">+</button></div>`).join('')
       || '<div style="font-size:.74rem;color:var(--muted);padding:4px 0">Sin equipos: no hay venta.</div>';
-    const total = e.items.reduce((s,x)=>s+vdCat(x.ref).cuota*20*x.cant,0);
+    const total = e.items.reduce((s,x)=>{const c=vdCat(x.ref); return s+(c.contado||c.cuota*20)*x.cant;},0);   // contado: precio (09/12/2026)
     return `<div style="background:var(--s1);border:1px solid var(--gold3);border-radius:10px;padding:9px 10px;margin-top:8px">${cab}
       <div style="margin-top:6px">${filas}</div>
       <select onchange="vdAnadir(this.value,'${contId}')" style="width:100%;margin-top:6px;padding:8px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;color:var(--gold2);font-size:.74rem">
-        <option value="">＋ Añadir equipo…</option>${cat.map(c=>`<option value="${cumphEsc(c.ref)}">${cumphEsc(c.ref)} · ${cumphEsc(c.desc.replace(/^1 /,''))} · ${prodN(c.cuota)} €</option>`).join('')}</select>
+        <option value="">＋ Añadir equipo…</option>${cat.map(c=>`<option value="${cumphEsc(c.ref)}">${cumphEsc(c.ref)} · ${cumphEsc(c.desc.replace(/^1 /,''))} · ${c.contado?prodN(c.contado)+' € contado':prodN(c.cuota)+' €'}</option>`).join('')}</select>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${chip('insitu','','En el momento')}${chip('vap','','VAP')}${chip('doc','','Doc. manual')}</div>
       <div style="display:flex;gap:6px;margin-top:8px;align-items:center">
         <select onchange="VD.edit.forma=this.value" style="flex:1.4;padding:8px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-size:.72rem">${(VD.d.formas||['CUOTA FIJA']).map(f=>`<option${f===e.forma?' selected':''}>${f}</option>`).join('')}</select>
