@@ -4104,12 +4104,15 @@ function osCred(){
 }
 // Gustavo (y quien esté en FCH.USUARIOS del Apps Script) elige de qué JE son las ocupaciones y sábados (09/12/2026)
 const OS_ADMIN_APP=['GD5381'];
+// Equipo fijo de cada admin (sin elegir JE): GD5381 → Tenerife, que en el Cuadrante cuelga de 302154 (09/12/2026)
+const OS_EQUIPO_FIJO={'GD5381':{je:'302154',txt:'Tenerife'}};
 function osEquipoTxt(d){ return OS.je ? 'equipo de '+osEsc(d.nombreJe||d.je) : 'equipo'; }
 function osAviso(r){ return r&&r.aviso ? '<br>🔔 Aviso enviado al JE' : ''; }
 function renderFormulariosAdmin(containerId){
   const el=document.getElementById(containerId); if(!el) return;
   if(!OS_ADMIN_APP.includes(String(USUARIO_TRACK_ID).toUpperCase())){ el.innerHTML=''; return; }
-  const b=(fn,ico,txt)=>`<a href="#" onclick="event.preventDefault();osElegirJe('${fn}')" style="background:var(--s1);border:1px solid var(--border);border-radius:13px;padding:13px 11px 10px;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="font-size:1.8rem;margin-bottom:6px">${ico}</div><div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-bottom:4px">${txt}</div><div style="font-size:.6rem;color:var(--text);font-weight:600">Elegir equipo</div></a>`;
+  const fijo=OS_EQUIPO_FIJO[String(USUARIO_TRACK_ID).toUpperCase()];
+  const b=(fn,ico,txt)=>`<a href="#" onclick="event.preventDefault();${fijo?`OS.je='${fijo.je}';${fn==='sab'?'osSabados()':'osOcupaciones()'}`:`osElegirJe('${fn}')`}" style="background:var(--s1);border:1px solid var(--border);border-radius:13px;padding:13px 11px 10px;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="font-size:1.8rem;margin-bottom:6px">${ico}</div><div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-bottom:4px">${txt}</div><div style="font-size:.6rem;color:var(--text);font-weight:600">${fijo?'Equipo '+osEsc(fijo.txt):'Elegir equipo'}</div></a>`;
   el.innerHTML=`<div class="section-head">Ocupaciones y sábados</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:16px">${b('oc','📋','Ocupaciones')}${b('sab','📅','Sábados')}</div>`;
 }
 async function osElegirJe(tipo){
