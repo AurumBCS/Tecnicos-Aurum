@@ -305,10 +305,43 @@ def es_pagina_microsoft(page):
     return dominio.endswith("microsoftonline.com") or dominio.endswith("microsoft.com") or dominio.endswith("live.com")
 
 
-def enviar_aviso(asunto, cuerpo, captura=None, adjunto=None, capturas=None):
+# Avisos urgentes (al momento por correo): fallos y aprobaciones de Authenticator. El resto (tareas que acabaron bien)
+# se apunta en el resumen diario de tareas del Apps Script, que sale en un solo correo tras las 21:15 (Gustavo, 09/12/2026).
+_URGENTE = re.compile(r"⚠️|❌|fallo|falló|error|no se pudo|no se ha|sin hacer|no guardad|NO descargad|no hecho|Aprueba|incorrect",
+                      re.IGNORECASE)
+
+
+def _al_resumen(asunto, cuerpo):
+    """Apunta el aviso en el resumen diario. True si quedó apuntado."""
+    import json
+    import urllib.request
+    url, clave = os.environ.get("RECUENTOS_SCRIPT_URL"), os.environ.get("RECUENTOS_KEY")
+    if not url or not clave:
+        return False
+    origen = "lambda" if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") else "mac"
+    try:
+        req = urllib.request.Request(url + "?type=aviso-tarea", headers={"Content-Type": "application/json"},
+                                     data=json.dumps({"key": clave, "origen": origen, "asunto": asunto,
+                                                      "cuerpo": (cuerpo or "")[:3000]}).encode())
+        with urllib.request.urlopen(req, timeout=60) as r:
+            ok = bool(json.loads(r.read().decode()).get("ok"))
+        if ok:
+            print(f"[aviso] al resumen diario: {asunto}")
+        return ok
+    except Exception as e:
+        print(f"[aviso] no se pudo apuntar en el resumen ({e}); se manda el correo")
+        return False
+
+
+def enviar_aviso(asunto, cuerpo, captura=None, adjunto=None, capturas=None, urgente=None):
     """Correo corto a AVISO_EMAIL (numero de aprobacion, errores, resultado).
     captura: bytes PNG; adjunto: Path de un archivo (ej. el Excel de la ruta);
-    capturas: lista de (nombre, bytes PNG) para mandar varias pantallas."""
+    capturas: lista de (nombre, bytes PNG) para mandar varias pantallas.
+    Si no es urgente (ver _URGENTE) va al resumen diario en vez de mandarse ahora."""
+    if urgente is None:
+        urgente = bool(_URGENTE.search(asunto or ""))
+    if not urgente and _al_resumen(asunto, cuerpo):
+        return
     gmail_user = os.environ.get("GMAIL_USER")
     gmail_pass = os.environ.get("GMAIL_APP_PASSWORD")
     if not gmail_user or not gmail_pass:
