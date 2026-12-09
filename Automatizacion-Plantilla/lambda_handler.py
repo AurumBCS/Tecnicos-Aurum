@@ -57,9 +57,23 @@ def _correr(fn, nombre):
         fn()
     except SystemExit as e:
         if e.code not in (0, None):
+            _aviso_fallo(nombre, f"sys.exit({e.code})")
             raise RuntimeError(
                 f"{nombre} termino con error (sys.exit({e.code})); revisar el mensaje anterior en el log"
             ) from e
+    except Exception as e:
+        _aviso_fallo(nombre, repr(e))
+        raise
+
+
+def _aviso_fallo(nombre, detalle):
+    """Desde el 09/12/2026 las tareas que van bien solo salen en el resumen diario: si una se cae, correo al momento."""
+    try:
+        from comun_ofs import enviar_aviso
+        enviar_aviso(f"❌ Lambda: la tarea {nombre} falló", f"{detalle}\n\nMirar CloudWatch Logs de aurum-ofs-automatizacion.",
+                     urgente=True)
+    except Exception as e2:
+        print(f"[aviso] no se pudo avisar del fallo de {nombre}: {e2}")
 
 
 def _desde_url(event, context):
@@ -172,6 +186,9 @@ def handler(event, context):
     elif tarea == "ventas_resumen":
         import ventas_vivo
         _correr(lambda: ventas_vivo.resumen(event.get("dia")), "ventas_resumen")
+        # Resumen diario de tareas a Gustavo (un solo correo con lo que fue bien y las ventas mal codificadas)
+        import agenda_vivo
+        _correr(lambda: agenda_vivo._post("resumen-tareas", {"key": agenda_vivo._clave(), "dia": event.get("dia")}), "resumen_tareas")
     elif tarea == "upselling_envio":
         # Envia al Microsoft Form UPSELLING el lote aprobado en la app, fila a fila.
         import forms_upselling
