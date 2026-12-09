@@ -80,8 +80,13 @@ function mensajeWhatsApp(c, quien) {
 
 // ── Cliente que dice NO (17/11/2026, texto de Gustavo) ──────────────────────
 // Al marcar "No" la tarjeta muestra este mensaje para copiarlo o mandarlo por WhatsApp al cliente.
+// 09/12/2026: se añade cómo cambiarla desde la app My Verisure. La foto con los pasos (guia-mantenimientos.jpg) no cabe
+// en wa.me (solo texto): en el móvil se comparten juntos, foto con el mensaje de pie (enviarNoPuede).
 const MENSAJE_NO_PUEDE = 'Gracias por su respuesta, en caso de no poder atender su cita, llame al 910121122 '
-  + 'para concretar nueva fecha y hora con uno de nuestros agentes.\n\nFeliz tarde.';
+  + 'para concretar nueva fecha y hora con uno de nuestros agentes.\n\n'
+  + 'También puede cambiarla usted mismo desde la app My Verisure: *Más* → *Configuración y mantenimientos* → '
+  + '*Mis mantenimientos*. En la imagen tiene los pasos.\n\nFeliz tarde.';
+const GUIA_FOTO = 'guia-mantenimientos.jpg';
 function cajaNoPuede(c) {
   const tel = telefonoDe(c);
   const wa = /^[67]/.test(tel) && c.status !== 'sin_whatsapp';
@@ -93,6 +98,7 @@ function cajaNoPuede(c) {
       <button class="btn btn-sec" onclick="copiarNoPuede()">📋 Copiar</button>
       ${wa ? `<button class="btn btn-wa" onclick="enviarNoPuede('${tel}')">💬 Enviar por WhatsApp</button>` : ''}
     </div>
+    ${wa ? `<div style="font-size:.7rem;opacity:.75;margin-top:4px">Se envía el mensaje con la foto de los pasos: elige WhatsApp y el chat del cliente.</div>` : ''}
   </div>`;
 }
 function copiarNoPuede() {
@@ -107,7 +113,18 @@ function copiarNoPuede() {
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(MENSAJE_NO_PUEDE).then(() => avisar(true), aMano);
   else aMano();
 }
-function enviarNoPuede(tel) {
+// Mensaje y foto de la guía juntos (la foto con el texto como pie) con el menú de compartir del móvil; el número no se
+// puede poner por adelantado, se elige el chat del cliente. Sin compartir ficheros (p. ej. en el PC): solo el texto por wa.me.
+async function enviarNoPuede(tel) {
+  try {
+    const r = await fetch(GUIA_FOTO);
+    const f = new File([await r.blob()], 'cambiar-cita-my-verisure.jpg', { type: 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [f], text: MENSAJE_NO_PUEDE })) {
+      try { await navigator.clipboard.writeText(MENSAJE_NO_PUEDE); } catch (e) { /* por si WhatsApp no pone el texto */ }
+      await navigator.share({ files: [f], text: MENSAJE_NO_PUEDE });
+      return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
   const url = `https://wa.me/34${tel}?text=${encodeURIComponent(MENSAJE_NO_PUEDE)}`;
   const w = window.open(url, '_blank');
   if (!w) window.location.href = url;
