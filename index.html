@@ -746,6 +746,7 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
       <div class="equipo-kpis" id="jrResumen" style="margin-bottom:14px"></div>
       <div class="section-head">Rankings de la empresa</div>
       <div id="jrRankings" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px"></div>
+      <div id="jrFormularios"></div>
       <div class="section-head">Jefes de equipo</div>
       <div class="je-list" id="jeList"></div>
       <div id="medalliaCoordContainer"></div>
@@ -4099,7 +4100,26 @@ function osEsc(s){ return cumphEsc(s); }
 function osFecha(d){ if(!d) return ''; const x=new Date(d+'T12:00:00'); return ['dom','lun','mar','mié','jue','vie','sáb'][x.getDay()]+' '+x.getDate()+'/'+(x.getMonth()+1); }
 function osCred(){
   if(!CUMPH_DNI){ const d=prompt('Escribe tu DNI (o tu contraseña de la app) para continuar:'); if(!d) return null; CUMPH_DNI=d.trim(); }
-  return {mat:USUARIO_TRACK_ID, dni:CUMPH_DNI};
+  return Object.assign({mat:USUARIO_TRACK_ID, dni:CUMPH_DNI}, OS.je?{je:OS.je}:{});
+}
+// Gustavo (y quien esté en FCH.USUARIOS del Apps Script) elige de qué JE son las ocupaciones y sábados (09/12/2026)
+const OS_ADMIN_APP=['GD5381'];
+function osEquipoTxt(d){ return OS.je ? 'equipo de '+osEsc(d.nombreJe||d.je) : 'equipo'; }
+function osAviso(r){ return r&&r.aviso ? '<br>🔔 Aviso enviado al JE' : ''; }
+function renderFormulariosAdmin(containerId){
+  const el=document.getElementById(containerId); if(!el) return;
+  if(!OS_ADMIN_APP.includes(String(USUARIO_TRACK_ID).toUpperCase())){ el.innerHTML=''; return; }
+  const b=(fn,ico,txt)=>`<a href="#" onclick="event.preventDefault();osElegirJe('${fn}')" style="background:var(--s1);border:1px solid var(--border);border-radius:13px;padding:13px 11px 10px;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="font-size:1.8rem;margin-bottom:6px">${ico}</div><div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-bottom:4px">${txt}</div><div style="font-size:.6rem;color:var(--text);font-weight:600">Elegir equipo</div></a>`;
+  el.innerHTML=`<div class="section-head">Ocupaciones y sábados</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:16px">${b('oc','📋','Ocupaciones')}${b('sab','📅','Sábados')}</div>`;
+}
+async function osElegirJe(tipo){
+  OS.je=null;
+  osPanel('<div class="cf-vacio">⏳ Cargando los jefes de equipo…</div>');
+  try{
+    const r=await osLlamar('os-jefes');
+    osPanel(`<div class="cab"><h3>${tipo==='sab'?'📅 Sábados':'📋 Ocupaciones'} · elige el equipo</h3><button class="cf-btn" onclick="osCerrar()">Cerrar</button></div>
+      ${r.jefes.map(j=>`<button class="cf-btn" style="width:100%;text-align:left;margin-bottom:6px" onclick="OS.je='${osEsc(j.mat)}';${tipo==='sab'?'osSabados()':'osOcupaciones()'}"><b>${osEsc(j.nombre)}</b> <span style="color:var(--muted);font-size:.7rem">${osEsc(j.mat)}${j.provincia?' · '+osEsc(j.provincia):''} · ${j.tecnicos} téc.</span></button>`).join('')}`);
+  }catch(e){ osPanel(`<div class="cf-vacio">❌ ${osEsc(e.message)}</div><button class="cf-btn" style="width:100%" onclick="osCerrar()">Cerrar</button>`); }
 }
 async function osLlamar(tipo, datos){
   const c=osCred(); if(!c) throw new Error('Falta el DNI');
@@ -4114,7 +4134,7 @@ function osPanel(html){
   const top=el.querySelector('.caja')?el.querySelector('.caja').scrollTop:0;
   el.innerHTML='<div class="caja">'+html+'</div>'; el.querySelector('.caja').scrollTop=top;
 }
-function osCerrar(){ const el=document.getElementById('osPan'); if(el) el.remove(); OS.edit=null; }
+function osCerrar(){ const el=document.getElementById('osPan'); if(el) el.remove(); OS.edit=null; if(OS_ADMIN_APP.includes(String(USUARIO_TRACK_ID).toUpperCase())) OS.je=null; }
 
 // ── Ocupaciones
 async function osOcupaciones(){
@@ -4141,7 +4161,7 @@ function osPintarOc(msg){
       ${o.anu&&!anulada?`<div style="color:var(--orange);font-size:.7rem">Anulada desde el ${osFecha(o.anu)}</div>`:''}
       ${!o.pasada&&!o.anu?`<div style="display:flex;gap:6px;margin-top:6px"><button class="cf-btn" onclick="osCorregir(${o.fila})">✏️ Corregir</button><button class="cf-btn" onclick="osAnular(${o.fila})">✖ Anular</button></div>`:''}</div>`;
   };
-  osPanel(`<div class="cab"><h3>📋 Ocupaciones del equipo</h3><button class="cf-btn" onclick="osCerrar()">Cerrar</button></div>
+  osPanel(`<div class="cab"><h3>📋 Ocupaciones del ${osEquipoTxt(d)}</h3><button class="cf-btn" onclick="osCerrar()">Cerrar</button></div>
     ${msg?`<div class="msg">${msg}</div>`:''}
     <div class="sec">${OS.edit?'✏️ Corregir ocupación':'➕ Nueva ocupación'}</div>
     <label>Técnico</label><select id="osTec" ${OS.edit?'disabled':''}><option value="">— Elige —</option>${d.equipo.map(t=>`<option value="${osEsc(t.mat)}" ${ed.mat===t.mat?'selected':''}>${osEsc(t.nombre)} · ${osEsc(t.mat)}</option>`).join('')}</select>
@@ -4167,8 +4187,8 @@ function osCorregir(fila){
 async function osAnular(fila){
   const o=OS.oc.ocupaciones.find(x=>x.fila===fila); if(!o) return;
   if(!confirm(`¿Anular "${o.motivo}" de ${o.nombre} (${osFecha(o.ini)}${o.fin!==o.ini?' → '+osFecha(o.fin):''})?`)) return;
-  try{ await osLlamar('ocupacion-guardar',{accion:'anular',fila:o.fila,tecnico:o.mat,ini0:o.ini});
-       OS.oc=await osLlamar('ocupaciones-equipo'); osPintarOc('✅ Ocupación anulada'); }
+  try{ const r=await osLlamar('ocupacion-guardar',{accion:'anular',fila:o.fila,tecnico:o.mat,ini0:o.ini});
+       OS.oc=await osLlamar('ocupaciones-equipo'); osPintarOc('✅ Ocupación anulada'+osAviso(r)); }
   catch(e){ alert('No se pudo anular: '+e.message); }
 }
 async function osGuardarOc(){
@@ -4185,8 +4205,8 @@ async function osGuardarOc(){
   const m=OS.oc.motivos.find(x=>x.motivo===datos.motivo)||{};
   if(m.cod==='OTR'&&!datos.comentario) return alert('Con "ESPECIFICAR MOTIVO" hay que escribir el comentario');
   const b=document.getElementById('osBtn'); b.disabled=true; b.textContent='Guardando…';
-  try{ await osLlamar('ocupacion-guardar',datos); const era=!!OS.edit; OS.edit=null;
-       OS.oc=await osLlamar('ocupaciones-equipo'); osPintarOc(era?'✅ Ocupación corregida':'✅ Ocupación registrada'); }
+  try{ const r=await osLlamar('ocupacion-guardar',datos); const era=!!OS.edit; OS.edit=null;
+       OS.oc=await osLlamar('ocupaciones-equipo'); osPintarOc((era?'✅ Ocupación corregida':'✅ Ocupación registrada')+osAviso(r)); }
   catch(e){ b.disabled=false; b.textContent='Reintentar'; alert('No se pudo guardar: '+e.message); }
 }
 
@@ -4208,7 +4228,7 @@ function osPintarSab(msg){
         <input placeholder="Comentario (lunes, desplazado…)" value="${osEsc(v.comentario)}" onchange="osSabSet('${osEsc(t.mat)}','comentario',this.value,true)"></div>`:''}</div>`;
   }).join('');
   const apuntados=d.tecnicos.filter(t=>osSabVal(t).horario).length;
-  osPanel(`<div class="cab"><h3>📅 Sábado ${Number(d.sab.slice(8))}/${Number(d.sab.slice(5,7))} · equipo</h3><button class="cf-btn" onclick="osCerrar()">Cerrar</button></div>
+  osPanel(`<div class="cab"><h3>📅 Sábado ${Number(d.sab.slice(8))}/${Number(d.sab.slice(5,7))} · ${osEquipoTxt(d)}</h3><button class="cf-btn" onclick="osCerrar()">Cerrar</button></div>
     
     ${msg?`<div class="msg">${msg}</div>`:''}
     <div class="sec">${apuntados} de ${d.tecnicos.length} trabajan</div>${lista}
@@ -4230,7 +4250,7 @@ async function osGuardarSab(){
     const r=await osLlamar('sabados-guardar',{sab:OS.sab.sab, lista});
     const nom=m=>(OS.sab.tecnicos.find(t=>t.mat===m)||{}).nombre||m;
     OS.sab=await osLlamar('sabados-equipo'); OS.cambios={};
-    osPintarSab('✅ Guardado'+(r.noQuitadas&&r.noQuitadas.length?`<br>⚠️ No se pudo quitar a ${r.noQuitadas.map(nom).map(osEsc).join(', ')}: lo apuntó el formulario. Para anularlo, registra una ocupación o avisa a quien lleva las líneas.`:''));
+    osPintarSab('✅ Guardado'+osAviso(r)+(r.noQuitadas&&r.noQuitadas.length?`<br>⚠️ No se pudo quitar a ${r.noQuitadas.map(nom).map(osEsc).join(', ')}: lo apuntó el formulario. Para anularlo, registra una ocupación o avisa a quien lleva las líneas.`:''));
   }catch(e){ b.disabled=false; b.textContent='Reintentar'; alert('No se pudo guardar: '+e.message); }
 }
 
@@ -8335,6 +8355,7 @@ async function doLogin(){
       document.getElementById('nniiRes').innerHTML='';
     }
     renderJRPanel();
+    renderFormulariosAdmin('jrFormularios');
     const pcDet = document.getElementById('jrPreconteoDet');
     if(PC_COORD_VEN.includes(found.id)){ pcDet.style.display = ''; pcDet.open = false; PC_CONT = 'jrPreconteo'; renderPreconteo(found.id); }
     else { pcDet.style.display = 'none'; document.getElementById('jrPreconteo').innerHTML = ''; }
@@ -9361,7 +9382,7 @@ function codvBuscar(){
                  ['🗂️','Gestión',['equipoPreconteo','equipoDocsContainer','equipoVacacionesEquipoContainer','equipoFlotaJEContainer','equipoVacacionesJEContainer']]],
     jrPanel:[['🌍','Global',['jrResumen','medalliaCoordContainer']],
              ['🏆','Rankings',['jrRankings']],
-             ['👔','Equipos',['jeList']],
+             ['👔','Equipos',['jrFormularios','jeList']],
              ['🧮','Pre-conteo',['jrPreconteoDet']]]
   };
   function partes(id){ const el=document.getElementById(id); if(!el) return []; const p=el.previousElementSibling; return (p&&p.classList.contains('section-head'))?[el,p]:[el]; }
