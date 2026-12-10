@@ -20,13 +20,25 @@ import re
 SEGUNDOS = {False: 180, True: 360}
 LOTE = 10
 URL_APP = "./?ventas=1"
+# Margen desde la "Hora de Fin" antes de leer la ficha (Gustavo, 10/12/2026): un mantenimiento se leyó 22 min después
+# de cerrarlo y aún no tenía codificada la venta (quedó SIN VENTA y el técnico la metió a mano). En el cierre se lee todo.
+MARGEN_MIN = 30
 
 
-def _completados(csvs, filas_de):
+def _hora_min(h):
+    m = re.match(r"\s*(\d{1,2})[:.](\d{2})", str(h or ""))
+    return int(m.group(1)) * 60 + int(m.group(2)) if m else None
+
+
+def _completados(csvs, filas_de, ahora_min=None):
+    """Completados; con ahora_min (minutos del día, hora de Madrid), solo los que acabaron hace MARGEN_MIN o más."""
     out = []
     for n, r in filas_de(csvs):
         if str(r.get("Estado TOA") or "").strip() != "Completado":
             continue
+        fin = _hora_min(r.get("Hora de Fin"))
+        if ahora_min is not None and fin is not None and ahora_min - fin < MARGEN_MIN:
+            continue                      # recién cerrado: se lee en una pasada siguiente
         mat = str(r.get("Técnico") or "").strip().upper()
         if mat:
             out.append({"n": n, "mat": mat, "inst": str(r.get("Número de Instalación") or "").strip()})
@@ -91,11 +103,15 @@ def _vap(ficha):
 def detectar(page, csvs, hoy, post, clave, filas_de, cierre=False):
     """Lee las fichas nuevas y devuelve la lista de avisos push de las ventas nuevas."""
     import time
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
 
     import ofs_rm_prueba
 
     leidos = set(post("ventas-leidas", {"key": clave, "dia": hoy}).get("leidos") or [])
-    nuevos = [x for x in _completados(csvs, filas_de) if x["n"] not in leidos]
+    ahora = datetime.now(ZoneInfo("Europe/Madrid"))
+    ahora_min = None if cierre else ahora.hour * 60 + ahora.minute
+    nuevos = [x for x in _completados(csvs, filas_de, ahora_min) if x["n"] not in leidos]
     errores, fichas, lote = [], {}, []
     fin = time.monotonic() + SEGUNDOS[bool(cierre)]
     # Por lotes de 10 hasta agotar el tiempo de la pasada (lo que no da tiempo, en la siguiente).
