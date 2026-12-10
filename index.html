@@ -4154,7 +4154,7 @@ function osPintarOc(msg){
   }).join('');
   const otros=d.motivos.filter(m=>!OS_GRUPOS.some(g=>g[0]===m.cod)).map(m=>`<option ${ed.motivo===m.motivo?'selected':''}>${osEsc(m.motivo)}</option>`).join('');
   const horas=(sel)=>OS_HORAS.map(h=>`<option ${sel===h?'selected':''}>${h}</option>`).join('');
-  const todoDia=ed.hi==='N/A'||(!ed.hi&&!OS.edit);
+  const todoDia=ed.hi==='N/A';   // nueva: sin marcar, con horas a la vista (10/12/2026)
   const prox=d.ocupaciones.filter(o=>!o.pasada), pas=d.ocupaciones.filter(o=>o.pasada);
   const fila=o=>{
     const anulada=o.anu&&o.anu<=o.ini;
@@ -4207,6 +4207,7 @@ async function osGuardarOc(){
   if(!todo&&datos.hf<=datos.hi) return alert('La hora fin tiene que ser posterior a la de inicio');
   const m=OS.oc.motivos.find(x=>x.motivo===datos.motivo)||{};
   if(m.cod==='OTR'&&!datos.comentario) return alert('Con "ESPECIFICAR MOTIVO" hay que escribir el comentario');
+  if(m.cod==='AS'&&todo) return alert('Una ampliación de jornada necesita hora de inicio y hora fin: desmarca "Todo el día" y elige las horas.');
   const b=document.getElementById('osBtn'); b.disabled=true; b.textContent='Guardando…';
   try{ const r=await osLlamar('ocupacion-guardar',datos); const era=!!OS.edit; OS.edit=null;
        // Confirmación clara para que no la vuelvan a meter por el Form (10/12/2026)
