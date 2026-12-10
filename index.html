@@ -424,7 +424,7 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
 #osPan .chip.no.on{background:#7a2a2a;border-color:#7a2a2a;color:#fff}
 #osPan .tec{border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:7px}
 #osPan .tec.cambio{border-color:var(--gold)}
-#osPan .msg{font-size:.75rem;margin:8px 0;padding:8px;border-radius:8px;background:var(--bg)}
+#osPan .msg{font-size:.78rem;margin:8px 0;padding:10px;border-radius:8px;background:rgba(46,160,67,.15);border:1px solid #2ea043}
 #cfSab .p{background:var(--bg);border:1px solid var(--border2);border-radius:12px;padding:9px 11px;margin-bottom:8px}
 #cfSab .p.pend{border-color:var(--orange)}
 #cfSab .p .n{font-size:.8rem;font-weight:800;color:var(--text)}
@@ -4209,7 +4209,14 @@ async function osGuardarOc(){
   if(m.cod==='OTR'&&!datos.comentario) return alert('Con "ESPECIFICAR MOTIVO" hay que escribir el comentario');
   const b=document.getElementById('osBtn'); b.disabled=true; b.textContent='Guardando…';
   try{ const r=await osLlamar('ocupacion-guardar',datos); const era=!!OS.edit; OS.edit=null;
-       OS.oc=await osLlamar('ocupaciones-equipo'); osPintarOc((era?'✅ Ocupación corregida':'✅ Ocupación registrada')+osAviso(r)); }
+       // Confirmación clara para que no la vuelvan a meter por el Form (10/12/2026)
+       const tec=(OS.oc.equipo.find(t=>t.mat===datos.tecnico)||{}).nombre||datos.tecnico;
+       const res=`${tec}: ${datos.motivo}, ${datos.fin===datos.ini?'el '+osFecha(datos.ini):'del '+osFecha(datos.ini)+' al '+osFecha(datos.fin)}${todo?'':' ('+datos.hi+'–'+datos.hf+')'}`;
+       const tit=r.yaEstaba?'ℹ️ Esta ocupación YA ESTABA REGISTRADA. No se ha duplicado.':(era?'✅ Ocupación CORREGIDA en la hoja.':'✅ Ocupación REGISTRADA en la hoja.');
+       OS.oc=await osLlamar('ocupaciones-equipo');
+       osPintarOc(`<div style="font-size:.85rem;font-weight:700">${tit}</div>${osEsc(res)}<br><b>No hace falta meterla otra vez ni por el formulario.</b>${osAviso(r)}`);
+       const c=document.querySelector('#osPan .caja'); if(c) c.scrollTop=0;
+       alert(tit+'\n\n'+res+'\n\nNo hace falta meterla otra vez ni por el formulario.'); }
   catch(e){ b.disabled=false; b.textContent='Reintentar'; alert('No se pudo guardar: '+e.message); }
 }
 
@@ -4253,7 +4260,9 @@ async function osGuardarSab(){
     const r=await osLlamar('sabados-guardar',{sab:OS.sab.sab, lista});
     const nom=m=>(OS.sab.tecnicos.find(t=>t.mat===m)||{}).nombre||m;
     OS.sab=await osLlamar('sabados-equipo'); OS.cambios={};
-    osPintarSab('✅ Guardado'+osAviso(r)+(r.noQuitadas&&r.noQuitadas.length?`<br>⚠️ No se pudo quitar a ${r.noQuitadas.map(nom).map(osEsc).join(', ')}: lo apuntó el formulario. Para anularlo, registra una ocupación o avisa a quien lleva las líneas.`:''));
+    const cs=document.querySelector('#osPan .caja'); if(cs) setTimeout(()=>{cs.scrollTop=0;},0);
+    setTimeout(()=>alert('✅ Sábado guardado en la hoja.\n\nNo hace falta meterlo otra vez ni por el formulario.'),50);
+    osPintarSab('<div style="font-size:.85rem;font-weight:700">✅ Sábado GUARDADO en la hoja.</div>No hace falta meterlo otra vez ni por el formulario.'+osAviso(r)+(r.noQuitadas&&r.noQuitadas.length?`<br>⚠️ No se pudo quitar a ${r.noQuitadas.map(nom).map(osEsc).join(', ')}: lo apuntó el formulario. Para anularlo, registra una ocupación o avisa a quien lleva las líneas.`:''));
   }catch(e){ b.disabled=false; b.textContent='Reintentar'; alert('No se pudo guardar: '+e.message); }
 }
 
