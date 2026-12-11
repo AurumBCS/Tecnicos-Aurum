@@ -1061,6 +1061,8 @@ let ROSTER_NOMBRES = {}; // mat -> nombre, del Cuadrante (incluye tecnicos sin d
 let ROSTER_EXTRA = {}; // mat -> {coche, vacAnuales, vacSolicitadas, vacRestantes}, del Cuadrante -- "coche" ya se usa en renderFlota()/renderFlotaJE(), el resto sigue sin usarse
 let DOCS_DATA = [];
 let VACACIONES_DATA = {};
+// Vacaciones ocultas para todos hasta que Gustavo lo pida (11/12/2026). El Apps Script tampoco las sirve.
+const VACACIONES_VISIBLES = false;
 let MEDALIA_COORD_DATA = {};
 let MEDALIA_DETALLE_DATA = {}; // mat -> [{mant, fecha, nota, comentario}], una entrada por encuesta
 let MEDALIA_MES_ACTUAL = ''; // "AAAA-MM" del mes mas reciente con encuestas, calculado del propio detalle
@@ -4356,6 +4358,7 @@ function renderDocsEquipoCollapsible(jeId, containerId){
 function renderVacacionesEquipoCollapsible(jeId, containerId){
   const container=document.getElementById(containerId);
   if(!container||CURRENT_USER_TYPE!=='je') return;
+  if(!VACACIONES_VISIBLES){ container.innerHTML=''; return; }
 
   const ids=(JERARQUIA[jeId]||[]).map(id=>id.toUpperCase());
   // Solo se listan los que realmente tienen algún dato de vacaciones en el
@@ -4408,6 +4411,7 @@ function renderVacacionesEquipoCollapsible(jeId, containerId){
 }
 
 async function loadVacaciones(){
+  if(!VACACIONES_VISIBLES){ VACACIONES_DATA={}; return; }
   try{
     const res=await fetchConReintento(VACACIONES_URL+'&t='+Date.now(),{cache:'no-store'});
     if(!res.ok) return;
@@ -7308,7 +7312,7 @@ function renderFlota(tecId, containerId){
   const id=String(tecId).trim().toUpperCase();
   const info=interpretarCoche_(ROSTER_EXTRA[id]?.coche);
   if(!info){ container.innerHTML=''; return; }
-  const vacaciones=VACACIONES_DATA[id];
+  const vacaciones=VACACIONES_VISIBLES ? VACACIONES_DATA[id] : null;
   let vacacionesHtml='';
   if(vacaciones){
     vacacionesHtml=`
@@ -7364,6 +7368,7 @@ function renderFlota(tecId, containerId){
 let VAC_DIAS = null;        // mat -> { 'AAAA-MM': [{dia, codigo}] }
 let VAC_DIAS_CARGANDO = null;
 function cargarVacDias(){
+  if(!VACACIONES_VISIBLES) return Promise.resolve({});
   if(VAC_DIAS) return Promise.resolve(VAC_DIAS);
   if(VAC_DIAS_CARGANDO) return VAC_DIAS_CARGANDO;
   VAC_DIAS_CARGANDO = fetchConReintento(VACACIONES_DIAS_URL+'&t='+Date.now(), {cache:'no-store'})
@@ -7489,7 +7494,7 @@ function renderVacacionesJE(jeId, containerId){
   const container=document.getElementById(containerId);
   if(!container) return;
   const id=String(jeId).trim().toUpperCase();
-  const vacaciones=VACACIONES_DATA[id];
+  const vacaciones=VACACIONES_VISIBLES ? VACACIONES_DATA[id] : null;
   if(!vacaciones){ container.innerHTML=''; return; }
   container.innerHTML=`
     <div class="section-head" style="margin-top:20px">🏖️ Tus vacaciones</div>
