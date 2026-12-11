@@ -1608,7 +1608,7 @@ async function cambiarMes(mes){
     MES_SELECCIONADO = mes;
     CURRENT_DATA = {tecnicos: tecs};
     alinearMatriculasCuadrante();
-    await Promise.all([loadRM(mes), loadRMAnalisis(mes)]);
+    await Promise.all([loadRM(mes), loadRMAnalisis(mes), loadCumplimiento(mes)]);
   }catch(e){
     alert('No se pudieron cargar los datos de ' + mes);
     poblarSelectoresMes();
@@ -4490,10 +4490,11 @@ async function loadMedaliaDetalle(){
 // ════════════════════════════════════════════════════════
 //  CARGAR CUMPLIMIENTO (CSV dinámico)
 // ════════════════════════════════════════════════════════
-async function loadCumplimiento(){
-  console.log('📥 Iniciando loadCumplimiento...');
+// mes = nombre ("Diciembre"): detalle de ese mes, guardado por el Apps Script en su pestaña (11/12/2026)
+async function loadCumplimiento(mes){
+  console.log('📥 Iniciando loadCumplimiento...', mes||'');
   try{
-    const res=await fetchConReintento(CUMPLIMIENTO_URL+'&t='+Date.now(),{cache:'no-store'});
+    const res=await fetchConReintento(CUMPLIMIENTO_URL+(mes?'&mes='+encodeURIComponent(mes):'')+'&t='+Date.now(),{cache:'no-store'});
     if(!res.ok){
       console.log('Cumplimiento error: status',res.status);
       return;
@@ -4525,6 +4526,7 @@ async function loadCumplimiento(){
       });
       console.log('✓ Cumplimiento cargado:',Object.keys(CUM_DATA).length,'técnicos');
     } else {
+      CUM_DATA={};   // mes sin detalle guardado: no enseñar el de otro mes
       console.log('Cumplimiento: sin datos en respuesta');
     }
   }catch(e){console.log('✗ Cumplimiento error:',e.message);}
@@ -8238,7 +8240,7 @@ async function doLogin(){
     if(CURRENT_TEC) renderDocsPendientes(CURRENT_TEC.id,'docsPendientesMain');
     if(CURRENT_JE_ID) renderDocsEquipo(CURRENT_JE_ID,'equipoDocsContainer');
   });
-  Promise.all([loadVacaciones(), loadCumplimiento(), loadRM(MES_SELECCIONADO||mesActualNombre()), loadRMAnalisis(MES_SELECCIONADO||mesActualNombre())]).then(()=>{
+  Promise.all([loadVacaciones(), loadCumplimiento(MES_SELECCIONADO||mesActualNombre()), loadRM(MES_SELECCIONADO||mesActualNombre()), loadRMAnalisis(MES_SELECCIONADO||mesActualNombre())]).then(()=>{
     if(CURRENT_TEC) renderFlota(CURRENT_TEC.id,'flotaMain');
   });
   _ultimaCarga = Date.now();
@@ -8624,7 +8626,7 @@ async function doRefreshData(auto=false){
       loadVacaciones(),
       loadMedialiaCoord(),
       loadMedaliaDetalle(),
-      loadCumplimiento(),
+      loadCumplimiento(MES_SELECCIONADO||mesActualNombre()),
       loadRM(MES_SELECCIONADO||mesActualNombre()),
       loadRMAnalisis(MES_SELECCIONADO||mesActualNombre()),
       fichajesOcultos() ? null : loadFichajeHoy(),
