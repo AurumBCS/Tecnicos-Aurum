@@ -5328,7 +5328,10 @@ async function renderProdMes(contId, q){
       if(!dia) return '<td></td>';
       const x=c.valor(dia), futuro=dia>hoy, p=x?x.p:0, fest=prodFestivo(dia, c.prov);
       if(fest && !x) return `<td style="text-align:center;padding:4px 0"><div style="font-size:.58rem;color:var(--muted)">${Number(dia.slice(8))}</div><div style="font-size:.66rem;color:var(--muted)">Fest.</div></td>`;
-      const col = futuro ? 'var(--muted)' : !x ? '#e05a4a' : p>=7?'var(--green)':p>=5?'#e0913a':'#e05a4a';
+      // Sábado sin producción: no es obligatorio salir, así que no va como 0 en rojo (Gustavo, 11/12/2026)
+      if(!x && !futuro && new Date(dia+'T12:00:00').getDay()===6) return `<td style="text-align:center;padding:4px 0"><div style="font-size:.58rem;color:var(--muted)">${Number(dia.slice(8))}</div><div style="font-size:.58rem;color:var(--muted);line-height:1.1">No<br>salió</div></td>`;
+      const sab = new Date(dia+'T12:00:00').getDay()===6;   // el sábado suma aparte: sin objetivo de 7
+      const col = futuro ? 'var(--muted)' : !x ? '#e05a4a' : sab ? 'var(--text)' : p>=7?'var(--green)':p>=5?'#e0913a':'#e05a4a';
       const marca = x ? (x.v ? (x.o && Math.abs(x.o[2]-x.p)>0.05 ? '<div style="font-size:.5rem;color:#e0913a">≠</div>' : '<div style="font-size:.5rem;color:var(--green)">✓</div>') : '<div style="font-size:.5rem;color:var(--muted)">·</div>') : '';
       return `<td style="text-align:center;padding:4px 0;${dia===hoy?'outline:1px solid var(--gold3);border-radius:6px':''}"><div style="font-size:.58rem;color:var(--muted)">${Number(dia.slice(8))}</div><div style="font-size:.8rem;font-weight:800;color:${col}">${futuro?'':(x?prodN(p):'0')}</div>${marca}</td>`;
     };
