@@ -491,6 +491,12 @@ def main(cierre=False, dia=None):
                 consola_sso.cerrar_sesion(page)
             browser.close()
     est = estados(csvs)
+    if len(csvs) >= 10 and not est:
+        # Todos los grupos descargados y ninguno con mantenimientos: es festivo (08/12/2026 dio 34 errores así)
+        # Cada pasada lo vuelve a comprobar (sin marca para el resto del día): si un día normal Oracle diera la consola
+        # vacía por un fallo puntual, la pasada siguiente ya trabaja con normalidad.
+        print(f"[vivo] {hoy}: {len(csvs)} grupos y 0 mantenimientos -> festivo, no se hace nada")
+        return
     if len(csvs) < 10 or len(est) < (20 if sabado else 100):   # el sábado hay muchos menos
         raise RuntimeError(f"descarga incompleta de la consola: {len(csvs)} grupos, {len(est)} mantenimientos")
     hora = datetime.now(TZ).strftime("%H:%M")
