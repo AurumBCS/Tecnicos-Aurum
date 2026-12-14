@@ -639,6 +639,15 @@ def iniciar_sesion_microsoft(page, correo, clave):
                 raise RuntimeError("La aprobacion caduco y no aparecio el boton para pedir otra")
             continue
 
+        # "We're having trouble locating your account. Which type of account do you want to use?" (14/12/2026):
+        # Microsoft no sabe si el correo es de empresa o personal -> "Work or school account" (cuenta de Verisure)
+        if "trouble locating your account" in pantalla or "Which type of account" in pantalla \
+                or "qué tipo de cuenta" in pantalla.lower():
+            if _clic_si_visible(page, "#aadTile", "#aadTileTitle", "text=Work or school account",
+                                "text=Cuenta profesional o educativa"):
+                print("[microsoft] tipo de cuenta: profesional")
+                continue
+
         # Lista de metodos: elegir "Aprobar en Microsoft Authenticator"
         if _clic_si_visible(
             page,
