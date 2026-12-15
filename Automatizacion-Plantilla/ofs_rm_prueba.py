@@ -79,12 +79,28 @@ def _captura(page, capturas, nombre):
         print(f"[rm] sin captura {nombre}: {e}")
 
 
+# Histórico cargado: hay pasos con fecha ("14/12/26 09:04") y el primero, "Creado"
+_JS_HISTORICO = "() => /Creado/.test(document.body.innerText) && /\\n\\d{2}\\/\\d{2}\\/\\d{2} \\d{2}:\\d{2}/.test(document.body.innerText)"
+
+
+def _leer_historico(page):
+    """Texto del Histórico ya abierto -> pasos. Si sale vacío (no había cargado; 15/12: 3 % de las fichas), espera
+    y lo vuelve a leer; si sigue vacío, error (la ficha se relee entera)."""
+    page.wait_for_function(_JS_HISTORICO, timeout=15000)
+    page.wait_for_timeout(1500)
+    h = ficha_ofs.extraer_historial(_texto(page))
+    if not h["pasos"]:
+        page.wait_for_timeout(4000)
+        h = ficha_ofs.extraer_historial(_texto(page))
+    if not h["pasos"]:
+        raise RuntimeError("Histórico vacío")
+    return h
+
+
 def _historial(page):
     """Abre "Histórico" en la ficha ya abierta y devuelve sus pasos (ficha_ofs.extraer_historial). Para Puntualidad."""
     page.get_by_text("Histórico", exact=True).first.click(timeout=15000)
-    page.wait_for_function("() => /Creado/.test(document.body.innerText)", timeout=15000)
-    page.wait_for_timeout(1500)
-    return ficha_ofs.extraer_historial(_texto(page))
+    return _leer_historico(page)
 
 
 def _buscar_mantenimiento(page, numero, capturas, historico=False):
@@ -319,9 +335,7 @@ def _buscar_lote(paginas, numeros, capturas, historico=False):
             if fichas[i] is None:
                 continue
             try:
-                paginas[i].wait_for_function("() => /Creado/.test(document.body.innerText)", timeout=15000)
-                paginas[i].wait_for_timeout(1500)
-                fichas[i]["historial_actividad"] = ficha_ofs.extraer_historial(_texto(paginas[i]))
+                fichas[i]["historial_actividad"] = _leer_historico(paginas[i])
             except Exception:
                 fichas[i] = None
     return fichas
