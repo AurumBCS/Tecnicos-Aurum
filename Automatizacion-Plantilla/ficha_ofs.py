@@ -151,3 +151,37 @@ def resumen_legible(ficha):
         for h in ficha["historico"][:5]:
             l.append(f"  {h['apertura']}→{h['cierre']} {h['razon']} [{h['tecnico']}]: {h['texto'][:300]}")
     return "\n".join(l)
+
+
+def extraer_historial(texto):
+    """Pasos de la actividad en la pantalla "Histórico" de la ficha (botón arriba en Detalles de actividad), para
+    Puntualidad (15/12/2026). Cada paso empieza con "dd/mm/yy HH:MM" y a veces el nombre del paso va en la linea
+    siguiente; Oracle pone un espacio duro tras los dos puntos. Solo horas y matrículas, nada del cliente.
+      ini: [hora de cada "Iniciado"]               (dd/mm/yy HH:MM, hora del técnico: en Canarias, la de allí)
+      pru: [[inicio de cada puesta en pruebas, operador]]   (AAAA-MM-DD HH:MM, siempre hora peninsular)
+      ret: [hora de cada "Retrasado"]     ter: [hora de cada "Terminado"]"""
+    lineas = [l.replace("\xa0", " ").strip() for l in (texto or "").split("\n")]
+    pasos = []
+    for l in lineas:
+        m = re.match(r"(\d{2}/\d{2}/\d{2} \d{2}:\d{2})\s*(.*)", l)
+        if m:
+            pasos.append({"t": m.group(1), "que": m.group(2), "det": []})
+        elif pasos and l:
+            if not pasos[-1]["que"] and ":" not in l:
+                pasos[-1]["que"] = l
+            else:
+                pasos[-1]["det"].append(l)
+    r = {"ini": [], "pru": [], "ret": [], "ter": []}
+    for p in pasos:
+        det = " | ".join(p["det"])
+        if "Iniciado" in p["que"]:
+            r["ini"].append(p["t"])
+        m = re.search(r"Inicio Puesta en Pruebas:\s*(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})", det)
+        if m:
+            mo = re.search(r"Operador:\s*(\S+)", det)
+            r["pru"].append([m.group(1), mo.group(1) if mo and re.fullmatch(r"[A-Z]?\d{5,6}", mo.group(1)) else ""])
+        if "Retrasado" in p["que"]:
+            r["ret"].append(p["t"])
+        if "Terminado" in p["que"]:
+            r["ter"].append(p["t"])
+    return r

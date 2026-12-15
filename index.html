@@ -613,6 +613,7 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
     <button class="tab-btn" id="tabUso" onclick="switchTab(&#39;uso&#39;)"><span class="tb-ico">📊</span><span class="tb-largo">Uso de la app</span><span class="tb-corto">Uso app</span></button>
     <button class="tab-btn" id="tabUsoSms" style="display:none" onclick="switchTab(&#39;usoSms&#39;)"><span class="tb-ico">📲</span><span class="tb-largo">Uso confirmaciones</span><span class="tb-corto">Confirm.</span></button>
     <button class="tab-btn" id="tabAgenda" style="display:none" onclick="switchTab(&#39;agenda&#39;)"><span class="tb-ico">🕗</span><span class="tb-largo">Agenda 8:00</span><span class="tb-corto">Agenda</span></button>
+    <button class="tab-btn" id="tabPunt" style="display:none" onclick="switchTab(&#39;punt&#39;)"><span class="tb-ico">⏱️</span><span class="tb-largo">Puntualidad</span><span class="tb-corto">Puntual.</span></button>
     <button class="tab-btn" id="tabAnexos" style="display:none" onclick="switchTab(&#39;anexos&#39;)"><span class="tb-ico">📤</span><span class="tb-largo">Anexos, altas y bajas</span><span class="tb-corto">Altas</span></button>
   </div>
 
@@ -866,6 +867,15 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
       <option value="mes">Este mes</option>
     </select>
     <div id="usoSmsContent"><div style="text-align:center;color:var(--text2);padding:40px 0">Cargando…</div></div>
+  </div>
+
+  <!-- Panel Puntualidad (PUNT_VISIBLE_PARA: coordinadores) -->
+  <div id="puntPanel" style="display:none;padding:14px 13px 48px;max-width:680px;margin:0 auto">
+    <div class="data-banner" style="margin-bottom:14px">
+      <div class="sync-dot"></div>
+      Hora a la que ponen los técnicos el mantenimiento en pruebas (Histórico de Oracle, se actualiza cada mañana con el día anterior)
+    </div>
+    <div id="puntContent"><div style="text-align:center;color:var(--muted);padding:40px 0">Cargando…</div></div>
   </div>
 
   <!-- Panel agenda de las 8:00 (AGENDA_VISIBLE_PARA: GD5381, CM9651) -->
@@ -1639,7 +1649,7 @@ async function cambiarMes(mes){
 //  PANELS VISIBILITY
 // ══════════════════════════════════════════════
 function hideAllPanels(){
-  ['mainPanel','equipoPanel','jrPanel','fichajeAdminPanel','controlFichajesPanel','upsellingPanel','usagePanel','usoSmsPanel','agendaPanel','detailPanel','tecDetailPanel','jrDetailPanel','equipoDashPanel','rmDashPanel','mananaPanel','cumDashPanel','historicoPanel','desactivadoPanel']
+  ['mainPanel','equipoPanel','jrPanel','fichajeAdminPanel','controlFichajesPanel','upsellingPanel','usagePanel','usoSmsPanel','agendaPanel','puntPanel','detailPanel','tecDetailPanel','jrDetailPanel','equipoDashPanel','rmDashPanel','mananaPanel','cumDashPanel','historicoPanel','desactivadoPanel']
     .forEach(id=>document.getElementById(id).style.display='none');
 }
 function showPanel(id){
@@ -1706,12 +1716,14 @@ function switchTab(tab){
     document.getElementById('tabUso').classList.toggle('active', tab==='uso');
     document.getElementById('tabUsoSms').classList.toggle('active', tab==='usoSms');
     document.getElementById('tabAgenda').classList.toggle('active', tab==='agenda');
+    document.getElementById('tabPunt').classList.toggle('active', tab==='punt');
     document.getElementById('tabAnexos').classList.toggle('active', tab==='anexos');
     if(tab!=='anexos') upsParar();
     if(tab==='anexos'){ showPanel('upsellingPanel'); upsAbrir(UPS.lote); }
     else if(tab==='uso'){ showPanel('usagePanel'); renderUsagePanel(); renderUsoSecciones(); }
     else if(tab==='usoSms'){ showPanel('usoSmsPanel'); renderUsoSmsPanel(); }
     else if(tab==='agenda'){ showPanel('agendaPanel'); renderAgendaPanel(); }
+    else if(tab==='punt'){ showPanel('puntPanel'); renderPuntPanel(); }
     else { showPanel('jrPanel'); }
   }
 }
@@ -5721,6 +5733,122 @@ function noEntraronPorEquipo(d, nombre, jeDe, soloJE){
 }
 
 // ══════════════════════════════════════════════
+//  PUNTUALIDAD (pestaña solo para PUNT_VISIBLE_PARA, 15/12/2026)
+// ══════════════════════════════════════════════
+// puntualidad.py (Mac, 8:00) lee el "Histórico" de Oracle de cada mantenimiento del día anterior.
+//  - Llega tarde: primera puesta en pruebas después de las 9:15 teniendo la primera cita a las 9:00.
+//  - Resto: más de 10 min entre "Iniciar" y la puesta en pruebas.
+// Los datos los sirve el Apps Script (type=puntualidad-ver) solo a estas matrículas (PUNT_VEN allí).
+const PUNT_VISIBLE_PARA = ['GD5381', 'CM9651', 'BLAS.ALVAREZ', 'BA8006', 'JR9426', 'JN4767'];
+const PUNT = {mes:'', jde:'todos', datos:{}, abierto:'', detalle:{}, orden:'tarde'};
+async function puntPedir(extra){
+  if(!CUMPH_DNI){ const d=prompt('Escribe tu DNI (o tu contraseña de la app) para continuar:'); if(!d) throw new Error('Falta el DNI'); CUMPH_DNI=d.trim(); }
+  const r = await fetch(CUMPH_EXEC+'?type=puntualidad-ver&token='+APP_TOKEN, {method:'POST', headers:{'Content-Type':'text/plain'},
+    body: JSON.stringify(Object.assign({mat:USUARIO_TRACK_ID, dni:CUMPH_DNI}, extra||{}))});
+  const j = await r.json();
+  if(!j.ok){ if(/Sin permiso/.test(j.error||'')) CUMPH_DNI=''; throw new Error(j.error||'Error'); }
+  return j;
+}
+function puntFecha(d){ return d ? d.slice(8,10)+'/'+d.slice(5,7) : ''; }
+function puntCambiar(k, v){ PUNT[k] = v; if(k==='mes'){ PUNT.abierto=''; } renderPuntPanel(); }
+async function puntAbrir(mat){
+  PUNT.abierto = PUNT.abierto===mat ? '' : mat;
+  if(PUNT.abierto && !PUNT.detalle[PUNT.mes+'|'+mat]){
+    renderPuntPanel();
+    try{ PUNT.detalle[PUNT.mes+'|'+mat] = (await puntPedir({mes:PUNT.mes, tec:mat})).detalle || []; }
+    catch(e){ PUNT.detalle[PUNT.mes+'|'+mat] = 'error: '+e.message; }
+  }
+  renderPuntPanel();
+}
+async function renderPuntPanel(recargar){
+  const el = document.getElementById('puntContent');
+  const clave = PUNT.mes || '_ultimo';
+  if(recargar){ PUNT.datos = {}; PUNT.detalle = {}; }
+  let d = PUNT.datos[clave];
+  if(!d){
+    el.innerHTML = '<div style="text-align:center;color:var(--muted);padding:40px 0">Cargando…</div>';
+    try{ d = await puntPedir(PUNT.mes ? {mes:PUNT.mes} : {}); }
+    catch(e){
+      el.innerHTML = '<div style="text-align:center;color:var(--red);padding:30px 0">No se pudieron cargar los datos ('+escAgenda(e.message)+').</div>'+
+        '<button onclick="renderPuntPanel(true)" style="width:100%;padding:10px;background:var(--s2);border:1px solid var(--border2);border-radius:10px;color:var(--text);cursor:pointer">↻ Reintentar</button>';
+      return;
+    }
+    PUNT.datos[d.mes || '_ultimo'] = d; PUNT.datos[clave] = d;
+  }
+  PUNT.mes = d.mes;
+  if(!d.mes){ el.innerHTML = '<div style="text-align:center;color:var(--muted);padding:40px 0">Todavía no hay datos. Se cargan cada mañana con el día anterior.</div>'; return; }
+  const E = escAgenda;
+  const jefes = {}; d.tecnicos.forEach(t => { if(t.jde) jefes[t.jde] = t.jefe || t.jde; });
+  if(PUNT.jde!=='todos' && !jefes[PUNT.jde]) PUNT.jde = 'todos';
+  const delJe = t => PUNT.jde==='todos' || t.jde===PUNT.jde;
+  const tecs = d.tecnicos.filter(delJe);
+  const porMat = {}; d.tecnicos.forEach(t => porMat[t.mat] = t);
+  const sel = 'padding:7px 9px;background:var(--s2);border:1px solid var(--border2);border-radius:9px;color:var(--text);font-size:.78rem';
+  let h = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">'+
+    '<select style="'+sel+'" onchange="puntCambiar(\'mes\',this.value)">'+d.meses.map(m=>'<option value="'+m+'"'+(m===d.mes?' selected':'')+'>'+mesLargoAgenda(m)+'</option>').join('')+'</select>'+
+    '<select style="'+sel+';flex:1;min-width:0" onchange="puntCambiar(\'jde\',this.value)"><option value="todos">Todos los equipos</option>'+
+      Object.keys(jefes).sort((a,b)=>jefes[a].localeCompare(jefes[b])).map(j=>'<option value="'+E(j)+'"'+(j===PUNT.jde?' selected':'')+'>'+E(jefes[j])+'</option>').join('')+'</select>'+
+    '<button onclick="renderPuntPanel(true)" style="'+sel+';cursor:pointer">↻</button></div>';
+  // Totales del mes
+  const s = tecs.reduce((a,t)=>{ a.dias+=t.citas9; a.tarde+=t.tarde; a.mtos+=t.mtos; a.mas10+=t.mas10; return a; }, {dias:0,tarde:0,mtos:0,mas10:0});
+  const pct = (a,b) => b ? Math.round(100*a/b)+' %' : '—';
+  const caja = (v,t,c) => '<div style="flex:1;background:var(--s2);border:1px solid var(--border2);border-radius:12px;padding:10px;text-align:center"><div style="font-size:1.25rem;font-weight:800;color:'+c+'">'+v+'</div><div style="font-size:.68rem;color:var(--text2)">'+t+'</div></div>';
+  h += '<div style="display:flex;gap:8px;margin-bottom:14px">'+
+    caja(pct(s.tarde,s.dias), 'días que llegan tarde<br>('+s.tarde+' de '+s.dias+' con cita a las 9:00)', '#e05a4a')+
+    caja(pct(s.mas10,s.mtos), 'mantenimientos con más de<br>10 min hasta pruebas ('+s.mas10+' de '+s.mtos+')', 'var(--gold2)')+'</div>';
+  // Último día: quién llegó tarde
+  const ult = d.ultimoFuera.filter(f => porMat[f.mat] && delJe(porMat[f.mat]));
+  const tarde = ult.filter(f => f.primera).sort((a,b)=>b.pru.localeCompare(a.pru));
+  const m10 = {}; ult.filter(f => !f.primera).forEach(f => { (m10[f.mat] = m10[f.mat] || []).push(f); });
+  h += '<div class="section-head" style="margin-top:0">📅 '+puntFecha(d.ultimo)+': llegaron tarde ('+tarde.length+')</div>';
+  h += '<div style="font-size:.7rem;color:var(--text2);margin:-4px 2px 8px">Primera puesta en pruebas después de las 9:15 teniendo la primera cita a las 9:00</div>';
+  h += tarde.length ? tarde.map(f => { const t = porMat[f.mat];
+      return '<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 10px;margin-bottom:5px;background:var(--s2);border-radius:10px;font-size:.78rem">'+
+        '<div style="min-width:0"><div style="font-weight:700">'+E(t.tecnico||f.mat)+'</div><div style="color:var(--text2);font-size:.68rem">'+E(f.mat)+' · JE '+E(t.jefe||t.jde)+'</div></div>'+
+        '<div style="text-align:right;white-space:nowrap"><div style="color:#e05a4a;font-weight:800">'+E(f.pru)+'</div><div style="color:var(--text2);font-size:.66rem">cita '+E(f.cita)+'</div></div></div>'; }).join('')
+    : '<div style="color:var(--text2);font-size:.78rem;padding:4px 2px 10px">Nadie 👏</div>';
+  const m10l = Object.keys(m10).sort((a,b)=>m10[b].length-m10[a].length);
+  h += '<div class="section-head">⏱️ '+puntFecha(d.ultimo)+': más de 10 min hasta pruebas ('+m10l.length+' técnicos)</div>';
+  h += m10l.length ? '<details style="margin-bottom:10px"><summary style="cursor:pointer;font-size:.78rem;color:var(--gold2);padding:4px 2px">Ver la lista</summary>'+
+      m10l.map(mt => { const t = porMat[mt], l = m10[mt];
+        return '<div style="padding:7px 10px;margin-top:5px;background:var(--s2);border-radius:10px;font-size:.76rem"><b>'+E(t.tecnico||mt)+'</b> <span style="color:var(--text2);font-size:.66rem">· JE '+E(t.jefe||t.jde)+'</span><br>'+
+          l.map(f=>'<span style="color:var(--text2)">'+E(f.ini)+'→'+E(f.pru)+'</span> <b style="color:var(--gold2)">'+E(f.min)+' min</b>').join(' · ')+'</div>'; }).join('')+'</details>'
+    : '<div style="color:var(--text2);font-size:.78rem;padding:4px 2px 10px">Nadie 👏</div>';
+  // Ranking del mes
+  const orden = PUNT.orden;
+  const lista = tecs.filter(t => t.tarde || t.mas10).sort((a,b) => orden==='tarde'
+    ? (b.tarde-a.tarde) || (b.mas10-a.mas10) : (b.mas10-a.mas10) || ((b.mtos?b.suma/b.mtos:0)-(a.mtos?a.suma/a.mtos:0)));
+  const bt = (k,t) => '<button onclick="puntCambiar(\'orden\',\''+k+'\')" style="padding:5px 10px;border-radius:8px;border:1px solid var(--border2);font-size:.7rem;cursor:pointer;background:'+(orden===k?'var(--gold2)':'var(--s2)')+';color:'+(orden===k?'#000':'var(--text)')+'">'+t+'</button>';
+  h += '<div class="section-head">🏆 Ranking de '+mesLargoAgenda(d.mes)+' ('+d.dias.length+' día'+(d.dias.length===1?'':'s')+')</div>'+
+    '<div style="display:flex;gap:6px;margin-bottom:8px">'+bt('tarde','Más días tarde')+bt('mas10','Más veces >10 min')+'</div>';
+  h += lista.length ? lista.map((t,k) => {
+      const media = t.mtos ? Math.round(t.suma/t.mtos) : 0, ab = PUNT.abierto===t.mat;
+      let det = '';
+      if(ab){
+        const dd = PUNT.detalle[d.mes+'|'+t.mat];
+        if(!dd) det = '<div style="color:var(--text2);padding:6px 0">Cargando…</div>';
+        else if(typeof dd==='string') det = '<div style="color:var(--red);padding:6px 0">'+E(dd)+'</div>';
+        else {
+          const dias = {}; dd.forEach(f => (dias[f.dia] = dias[f.dia] || []).push(f));
+          det = Object.keys(dias).sort().reverse().map(dia => '<div style="margin-top:6px"><b>'+puntFecha(dia)+'</b> '+
+            dias[dia].sort((a,b)=>(a.pru||a.ini).localeCompare(b.pru||b.ini)).map(f => f.primera
+              ? '<span style="color:'+(f.fuera?'#e05a4a':'var(--green2)')+'">1ª pruebas '+E(f.pru)+' (cita '+E(f.cita)+')</span>'
+              : f.pru ? '<span style="color:'+(f.fuera?'var(--gold2)':'var(--text2)')+'">'+E(f.ini)+'→'+E(f.pru)+' '+E(f.min)+'′</span>'
+              : '<span style="color:var(--muted)">'+E(f.ini)+' sin pruebas</span>').join(' · ')+'</div>').join('');
+        }
+      }
+      return '<div onclick="puntAbrir(\''+E(t.mat)+'\')" style="cursor:pointer;padding:9px 10px;margin-bottom:5px;background:var(--s2);border:1px solid '+(ab?'var(--gold2)':'var(--border2)')+';border-radius:10px;font-size:.78rem">'+
+        '<div style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0"><span style="color:var(--text2)">'+(k+1)+'.</span> <b>'+E(t.tecnico||t.mat)+'</b>'+
+        '<div style="color:var(--text2);font-size:.66rem">'+E(t.mat)+' · '+E(t.grupo)+' · JE '+E(t.jefe||t.jde)+'</div></div>'+
+        '<div style="text-align:right;white-space:nowrap;font-size:.72rem"><div><b style="color:#e05a4a">'+t.tarde+'</b>/'+t.citas9+' días tarde</div>'+
+        '<div><b style="color:var(--gold2)">'+t.mas10+'</b>/'+t.mtos+' >10 min · media '+media+'′</div></div></div>'+
+        (ab ? '<div style="font-size:.72rem;border-top:1px solid var(--border2);margin-top:7px;padding-top:2px">'+det+'</div>' : '')+'</div>';
+    }).join('') : '<div style="color:var(--text2);font-size:.78rem;padding:4px 2px">Nadie fuera de tiempo este mes 👏</div>';
+  h += '<div style="color:var(--muted);font-size:.66rem;margin-top:10px">Actualizado '+E(d.actualizado)+'. Canarias, en hora de allí.</div>';
+  el.innerHTML = h;
+}
+
+// ══════════════════════════════════════════════
 //  AGENDA DE LAS 8:00 (pestaña solo para AGENDA_VISIBLE_PARA)
 // ══════════════════════════════════════════════
 // Actividades con las que salen los técnicos a la apertura y cuántas están
@@ -8368,6 +8496,7 @@ async function doLogin(){
     document.getElementById('btnEquipoTF').style.display = found.id==='GD5381' ? 'block' : 'none';
     document.getElementById('tabUsoSms').style.display = USO_SMS_VISIBLE_PARA.includes(found.id) ? '' : 'none';
     document.getElementById('tabAgenda').style.display = AGENDA_VISIBLE_PARA.includes(found.id) ? '' : 'none';
+    document.getElementById('tabPunt').style.display = PUNT_VISIBLE_PARA.includes(found.id) ? '' : 'none';
     // Anexos (Upselling) y Altas NNII también para estos JR, en su propia pestaña (13/11/2026)
     const verAnexos = ANEXOS_JR.includes(found.id);
     document.getElementById('tabAnexos').style.display = verAnexos ? '' : 'none';

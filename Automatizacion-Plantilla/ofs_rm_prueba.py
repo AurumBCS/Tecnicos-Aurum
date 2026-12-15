@@ -79,7 +79,15 @@ def _captura(page, capturas, nombre):
         print(f"[rm] sin captura {nombre}: {e}")
 
 
-def _buscar_mantenimiento(page, numero, capturas):
+def _historial(page):
+    """Abre "Histórico" en la ficha ya abierta y devuelve sus pasos (ficha_ofs.extraer_historial). Para Puntualidad."""
+    page.get_by_text("Histórico", exact=True).first.click(timeout=15000)
+    page.wait_for_function("() => /Creado/.test(document.body.innerText)", timeout=15000)
+    page.wait_for_timeout(1500)
+    return ficha_ofs.extraer_historial(_texto(page))
+
+
+def _buscar_mantenimiento(page, numero, capturas, historico=False):
     """Busca el numero en "Buscar en actividades", abre el resultado y devuelve
     la ficha ya filtrada (ficha_ofs.extraer_ficha). Las capturas solo se guardan
     si algo falla (la pantalla trae datos del cliente)."""
@@ -121,7 +129,8 @@ def _buscar_mantenimiento(page, numero, capturas):
     if not ficha or ficha.get("numero") != numero:
         _captura(page, capturas, f"{numero}_sin_ficha")
         raise RuntimeError("no se abrio la ficha del mantenimiento")
-
+    if historico:
+        ficha["historial_actividad"] = _historial(page)
     return ficha
 
 
@@ -207,41 +216,41 @@ def _reentrar(page, motivo):
         return False
 
 
-def _leer(page, numero, capturas, errores, reintento=True):
+def _leer(page, numero, capturas, errores, reintento=True, historico=False):
     """Ficha filtrada, "no visible" si no sale en la busqueda, o None si fallo."""
     global _fallos_seguidos
     try:
-        ficha = _buscar_mantenimiento(page, numero, capturas)
+        ficha = _buscar_mantenimiento(page, numero, capturas, historico)
         _fallos_seguidos = 0
         print(f"[rm] {numero}: ficha leida")
         return ficha
     except NoVisible:
         # Sin internet la busqueda tampoco encuentra nada: no confundirlo con "otra empresa"
         if reintento and _reanudar_si_corte(page):
-            return _leer(page, numero, capturas, errores, reintento=False)
+            return _leer(page, numero, capturas, errores, reintento=False, historico=historico)
         if _sesion_caida(page):
             # Con la sesion caida nada sale en la busqueda: no es "otra empresa"
             if reintento and _reentrar(page, "pantalla de entrada"):
-                return _leer(page, numero, capturas, errores, reintento=False)
+                return _leer(page, numero, capturas, errores, reintento=False, historico=historico)
             errores.append(f"{numero}: sesion de Oracle caida")
             return None
         print(f"[rm] {numero}: no sale en la busqueda (otra empresa)")
         return "no visible"
     except Exception as e:
         if reintento and _reanudar_si_corte(page):
-            return _leer(page, numero, capturas, errores, reintento=False)
+            return _leer(page, numero, capturas, errores, reintento=False, historico=historico)
         _fallos_seguidos += 1
         if reintento:
             motivo = "pantalla de entrada" if _sesion_caida(page) else (
                 f"{_fallos_seguidos} fallos seguidos" if _fallos_seguidos >= FALLOS_PARA_REENTRAR else "")
             if motivo and _reentrar(page, motivo):
-                return _leer(page, numero, capturas, errores, reintento=False)
+                return _leer(page, numero, capturas, errores, reintento=False, historico=historico)
         errores.append(f"{numero}: {e}")
         registrar_error("ofs_rm_prueba", f"{numero}: {e}")
         return None
 
 
-def _buscar_lote(paginas, numeros, capturas):
+def _buscar_lote(paginas, numeros, capturas, historico=False):
     """Una ficha por pestaña, todas a la vez: se lanza la busqueda en cada pestaña y despues se recogen,
     asi las esperas de Oracle se solapan. Devuelve una lista con la ficha (dict) o None por cada numero;
     lo que queda en None lo relee despues la pagina principal con _leer (que distingue "otra empresa",
@@ -297,6 +306,24 @@ def _buscar_lote(paginas, numeros, capturas):
         ficha = ficha_ofs.extraer_ficha(_texto(paginas[i]))
         if ficha and ficha.get("numero") == numeros[i]:
             fichas[i] = ficha
+    if historico:
+        # Puntualidad: el Histórico de cada pestaña; si falla, esa ficha la relee _leer en la pagina principal
+        for i in range(n):
+            if fichas[i] is None:
+                continue
+            try:
+                paginas[i].get_by_text("Histórico", exact=True).first.click(timeout=15000)
+            except Exception:
+                fichas[i] = None
+        for i in range(n):
+            if fichas[i] is None:
+                continue
+            try:
+                paginas[i].wait_for_function("() => /Creado/.test(document.body.innerText)", timeout=15000)
+                paginas[i].wait_for_timeout(1500)
+                fichas[i]["historial_actividad"] = ficha_ofs.extraer_historial(_texto(paginas[i]))
+            except Exception:
+                fichas[i] = None
     return fichas
 
 
@@ -334,10 +361,11 @@ def _abrir_pestanas(page, cuantas):
     return extras
 
 
-def leer_varias(page, numeros, capturas, errores, cada=None, hilos=None):
+def leer_varias(page, numeros, capturas, errores, cada=None, hilos=None, historico=False):
     """Lee muchas fichas con varias pestañas a la vez en la misma sesion de Oracle.
     Devuelve {numero: ficha | "no visible" | None}. cada(resultados) se llama cada 10 fichas o mas
-    (avance, guardado parcial). FICHAS_HILOS=1 lo deja como antes, de una en una (asi va en la Lambda)."""
+    (avance, guardado parcial). FICHAS_HILOS=1 lo deja como antes, de una en una (asi va en la Lambda).
+    historico=True: ademas abre el "Histórico" de cada ficha (ficha["historial_actividad"]), para Puntualidad."""
     if hilos is None:
         hilos = int(os.environ.get("FICHAS_HILOS") or (1 if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") else 3))
     pendientes = list(dict.fromkeys(numeros))
@@ -351,7 +379,7 @@ def leer_varias(page, numeros, capturas, errores, cada=None, hilos=None):
             if extras:
                 lote, pendientes = pendientes[:1 + len(extras)], pendientes[1 + len(extras):]
                 try:
-                    fichas = _buscar_lote([page] + extras, lote, capturas)
+                    fichas = _buscar_lote([page] + extras, lote, capturas, historico)
                 except Exception:
                     fichas = [None] * len(lote)
                 antes = _reentradas
@@ -360,7 +388,7 @@ def leer_varias(page, numeros, capturas, errores, cada=None, hilos=None):
                         print(f"[rm] {numero}: ficha leida")
                         resultados[numero] = ficha
                     else:
-                        resultados[numero] = _leer(page, numero, capturas, errores)
+                        resultados[numero] = _leer(page, numero, capturas, errores, historico=historico)
                 # Si casi nada sale en paralelo (o hubo que reentrar), se sigue de una en una
                 lotes_malos = lotes_malos + 1 if sum(isinstance(f, dict) for f in fichas) <= len(lote) // 2 else 0
                 if lotes_malos >= 3 or _reentradas != antes:
@@ -373,7 +401,7 @@ def leer_varias(page, numeros, capturas, errores, cada=None, hilos=None):
                     extras = []
             else:
                 numero = pendientes.pop(0)
-                resultados[numero] = _leer(page, numero, capturas, errores)
+                resultados[numero] = _leer(page, numero, capturas, errores, historico=historico)
             if cada and len(resultados) - avisado >= 10:
                 avisado = len(resultados)
                 cada(dict(resultados))
