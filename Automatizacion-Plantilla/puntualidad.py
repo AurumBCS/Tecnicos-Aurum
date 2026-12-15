@@ -16,7 +16,8 @@ aquí se pasa todo a la hora del técnico.
 Solo horas, matrículas y números de mantenimiento; nada del cliente.
 
   python3 puntualidad.py                -> días laborables pendientes (hasta 3 días atrás)
-  python3 puntualidad.py 2026-12-14     -> ese día (aunque ya esté hecho)
+  python3 puntualidad.py 2026-12-14     -> ese día si no está subido (--forzar: aunque lo esté)
+  --hasta HH:MM: para a esa hora y guarda el avance; --subir: solo sube lo ya calculado
 """
 
 import json
@@ -198,7 +199,10 @@ def main(argv=None):
     tz = ZoneInfo("Europe/Madrid")
     hoy = datetime.now(tz).date()
     hasta = argv[argv.index("--hasta") + 1] if "--hasta" in argv else ""
-    dias = [a for a in argv if re.fullmatch(r"\d{4}-\d{2}-\d{2}", a)] or dias_pendientes(hoy)
+    dias = [a for a in argv if re.fullmatch(r"\d{4}-\d{2}-\d{2}", a)]
+    if dias and "--forzar" not in argv:
+        dias = [d for d in dias if d not in _hechos()]     # los ya subidos no se repiten (--forzar sí)
+    dias = dias or ([] if any(re.fullmatch(r"\d{4}-\d{2}-\d{2}", a) for a in argv) else dias_pendientes(hoy))
     trabajo, total = [], 0
     for d in dias:
         items = mtos_del_dia(d)
