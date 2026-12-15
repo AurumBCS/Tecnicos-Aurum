@@ -159,7 +159,8 @@ def extraer_historial(texto):
     siguiente; Oracle pone un espacio duro tras los dos puntos. Solo horas y matrículas, nada del cliente.
       ini: [hora de cada "Iniciado"]               (dd/mm/yy HH:MM, hora del técnico: en Canarias, la de allí)
       pru: [[inicio de cada puesta en pruebas, operador]]   (AAAA-MM-DD HH:MM, siempre hora peninsular)
-      ret: [hora de cada "Retrasado"]     ter: [hora de cada "Terminado"]"""
+      ret: [hora de cada "Retrasado"]     ter: [hora de cada "Terminado"]
+      pasos: cuántos pasos se leyeron (0 = la pantalla aún no había cargado: no vale)"""
     lineas = [l.replace("\xa0", " ").strip() for l in (texto or "").split("\n")]
     pasos = []
     for l in lineas:
@@ -171,7 +172,7 @@ def extraer_historial(texto):
                 pasos[-1]["que"] = l
             else:
                 pasos[-1]["det"].append(l)
-    r = {"ini": [], "pru": [], "ret": [], "ter": []}
+    r = {"ini": [], "pru": [], "ret": [], "ter": [], "pasos": len(pasos)}
     for p in pasos:
         det = " | ".join(p["det"])
         if "Iniciado" in p["que"]:
