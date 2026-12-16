@@ -5483,9 +5483,9 @@ function vdPintar(contId){
       const items = (v.final&&v.final.items&&v.final.items.length) ? v.final.items : v.items;
       const acciones = v.estado==='PENDIENTE'
         ? `<div style="display:flex;gap:6px;margin-top:8px"><button onclick="vdConforme('${v.n}','${contId}')" style="flex:1;${btn('var(--green)','#fff')}">✅ Conforme</button><button onclick="vdAbrir('${v.n}','${contId}',true)" style="flex:1;${btn('none','var(--text)')}">✏️ Editar equipos</button></div>
-           <div style="font-size:.64rem;color:var(--muted);margin-top:4px">Conforme = venta en el momento, cuota fija, sin VAP ni documentación manual. Si no es así, pulsa Editar.</div>`
+           <div style="font-size:.64rem;color:var(--muted);margin-top:4px">Conforme = anexo in situ, cuota fija, sin VAP ni documentación manual. Si no es así, pulsa Editar.</div>`
         : v.editable ? `<div style="margin-top:6px"><button onclick="vdAbrir('${v.n}','${contId}',false)" style="${btn('none','var(--text)')}">✏️ Corregir</button></div>` : '';
-      const extra = v.final ? `<div style="font-size:.66rem;color:var(--muted);margin-top:2px">${cumphEsc(v.final.forma)} · ${prodN(v.final.importe)} € · en el momento: ${v.final.insitu==='SI'?'sí':'no'}${v.final.vap==='SI'?' · VAP':''}${v.final.doc==='SI'?' · doc. manual':''}</div>` : '';
+      const extra = v.final ? `<div style="font-size:.66rem;color:var(--muted);margin-top:2px">${cumphEsc(v.final.forma)} · ${prodN(v.final.importe)} € · anexo in situ: ${v.final.insitu==='SI'?'sí':'no'}${v.final.vap==='SI'?' · VAP':''}${v.final.doc==='SI'?' · doc. manual':''}</div>` : '';
       return `<div style="background:var(--s1);border:1px solid var(--border2);border-radius:10px;padding:9px 10px;margin-top:8px">${cab}<div style="margin-top:4px">${items.map(vdLinea).join('')}</div>${extra}${acciones}</div>`;
     }
     const e = VD.edit;
@@ -5500,7 +5500,8 @@ function vdPintar(contId){
       <div style="margin-top:6px">${filas}</div>
       <select onchange="vdAnadir(this.value,'${contId}')" style="width:100%;margin-top:6px;padding:8px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;color:var(--gold2);font-size:.74rem">
         <option value="">＋ Añadir equipo…</option>${cat.map(c=>`<option value="${cumphEsc(c.ref)}">${cumphEsc(c.ref)} · ${cumphEsc(c.desc.replace(/^1 /,''))} · ${c.contado?prodN(c.contado)+' € contado':prodN(c.cuota)+' €'}</option>`).join('')}</select>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${chip('insitu','','En el momento')}${chip('vap','','VAP')}${chip('doc','','Doc. manual')}</div>
+      <div style="font-size:.66rem;color:var(--gold2);margin-top:8px">Revisa: ¿fue anexo in situ? ¿es de VAP? ¿la documentación fue manual?</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${chip('insitu','','Anexo in situ')}${chip('vap','','VAP')}${chip('doc','','Doc. manual')}</div>
       <div style="display:flex;gap:6px;margin-top:8px;align-items:center">
         <select onchange="VD.edit.forma=this.value" style="flex:1.4;padding:8px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-size:.72rem">${(VD.d.formas||['CUOTA FIJA']).map(f=>`<option${f===e.forma?' selected':''}>${f}</option>`).join('')}</select>
         <input type="number" inputmode="decimal" placeholder="${prodN(total)} €" value="${e.importe}" oninput="VD.edit.importe=this.value" title="Importe sin IVA" style="flex:1;padding:8px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-size:.74rem;box-sizing:border-box;min-width:0"></div>
@@ -5515,6 +5516,7 @@ function vdPintar(contId){
   el.innerHTML = `<div style="background:rgba(61,170,110,.06);border:1px solid ${pend.length?'var(--green)':'var(--border2)'};border-radius:12px;padding:10px 12px;margin:10px 0">
     <div style="font-size:.74rem;color:var(--gold2);font-weight:800;text-transform:uppercase;letter-spacing:.05em">🛒 ${pend.length?`Ventas por confirmar (${pend.length})`:'Tus ventas registradas'}</div>
     ${pend.length?'<div style="font-size:.7rem;color:var(--muted);margin-top:2px">Sacadas de tu codificación. Ya no hace falta el Form.</div>':''}
+    <div style="margin-top:6px;padding:6px 9px;border-radius:8px;border:1px solid var(--gold3);background:rgba(201,168,76,.08);font-size:.7rem;color:var(--gold2)">🔎 Revisa cada venta: <b>anexo in situ</b>, <b>VAP</b> y <b>documentación manual</b>. Se apuntan como anexo in situ: sí, VAP: según la codificación y doc. manual: no. Si alguna no es así, pulsa ✏️ Corregir.</div>
     ${pend.map(tarjeta).join('')}${abiertoOtro?tarjeta(abiertoOtro):''}
     ${conf.length?vdRegistro(conf, tarjeta):''}
     ${anadir}</div>`;
