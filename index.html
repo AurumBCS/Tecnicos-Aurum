@@ -3969,7 +3969,12 @@ function renderDocsPendientes(tecId, containerId){
     container.innerHTML='';
     return;
   }
-  const rows = docs.map(d=>`
+  const rows = docs.map(d=>{
+    const env = d.enviada || DOCENV_HECHOS[String(d.nMant).trim()];
+    const accion = env
+      ? `<div style="grid-column:1/-1;font-size:.62rem;font-weight:700;color:var(--green2)">✓ Envío registrado${env===true?'':' el '+env}</div>`
+      : `<button type="button" onclick="docEnvAbrir('${String(d.nMant).replace(/\D/g,'')}','${String(d.fecha||'').replace(/'/g,'')}','${String(d.inst||'').replace(/\D/g,'')}')" style="grid-column:1/-1;padding:9px;background:var(--orange);color:#fff;border:none;border-radius:9px;font:800 .7rem var(--font);cursor:pointer">📤 Registrar envío</button>`;
+    return `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 12px;border-bottom:1px solid var(--border)">
       <div>
         <div style="font-size:.65rem;font-weight:700;color:var(--text)">${d.tipo||'—'}</div>
@@ -3979,7 +3984,8 @@ function renderDocsPendientes(tecId, containerId){
         <div style="font-size:.65rem;font-weight:700;color:var(--gold2)">${d.nMant||'—'}</div>
         <div style="font-size:.6rem;color:var(--muted);margin-top:2px">${d.fecha||'—'}</div>
       </div>
-    </div>`).join('');
+      ${accion}
+    </div>`;}).join('');
 
   container.innerHTML=`
     <div class="section-head" style="margin-top:20px">📋 Documentación pendiente · ${docs.length} elemento${docs.length!==1?'s':''}</div>
@@ -3989,9 +3995,98 @@ function renderDocsPendientes(tecId, containerId){
         <div style="font-size:.55rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)">Tipo · Origen</div>
         <div style="font-size:.55rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);text-align:right">Nº Mant · Fecha</div>
       </div>
-      <a href="https://docs.google.com/forms/d/1Ip5nyE1ebdheD1TxRVby1QRSH-qXcSwU1J9Usqun8fg/viewform" target="_blank" style="display:block;padding:10px 12px;background:var(--orange);color:white;text-align:center;font-weight:700;font-size:.7rem;text-decoration:none;border:none;cursor:pointer">📤 Registrar Devolución</a>
       ${rows}
     </div>`;
+}
+
+// ── Registro de envío de documentación dentro de la app (07/12/2026; publicado el 16/12: solo con documentación «PTE ENVIAR» de DOC_GRAL) ──
+// Pide lo mismo que el Form «REGISTRO DE ENVÍO DE DOCUMENTACIÓN» y lo guarda en el Cuadrante (DOC_ENVIADA)
+// a través del Apps Script, con las dos fotos. La matrícula es la del técnico que ha entrado.
+const DOCENV_HECHOS = {};   // registrados en esta sesión, para marcarlos al momento
+const DOCENV = {tipo:'', fotos:{}};
+function docEnvFecha(f){ const m=String(f||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:''; }
+function docEnvAbrir(nMant, fecha, inst){
+  const mat = USUARIO_TRACK_ID || (CURRENT_TEC && CURRENT_TEC.id) || '';
+  DOCENV.tipo=''; DOCENV.fotos={};
+  const ant=document.getElementById('docEnvModal'); if(ant) ant.remove();
+  const hoy=new Date().toISOString().slice(0,10);
+  const campo=(lab,html)=>`<label style="display:block;margin-bottom:12px"><span style="display:block;font-size:.62rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:5px">${lab}</span>${html}</label>`;
+  const inp='width:100%;padding:11px 12px;background:var(--s2);border:1px solid var(--border2);border-radius:10px;color:var(--text);font:600 .9rem var(--font)';
+  const foto=(k,lab)=>`<div style="margin-bottom:12px"><span style="display:block;font-size:.62rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:5px">${lab}</span>
+    <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--s2);border:1px dashed var(--gold3);border-radius:10px;cursor:pointer">
+      <img id="docEnvPrev_${k}" alt="" style="width:46px;height:46px;object-fit:cover;border-radius:8px;display:none">
+      <span id="docEnvTxt_${k}" style="font-size:.78rem;color:var(--gold2);font-weight:700">📷 Hacer foto o elegirla</span>
+      <input type="file" accept="image/*" capture="environment" style="display:none" onchange="docEnvFoto('${k}',this)">
+    </label></div>`;
+  const ov=document.createElement('div'); ov.id='docEnvModal';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:9999;display:flex;align-items:flex-end;justify-content:center';
+  ov.innerHTML=`<div style="background:#111;border:1px solid var(--border2);border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));width:100%;max-width:520px;max-height:92vh;overflow:auto;color:var(--text);animation:vaEntra .35s ease both">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <b style="color:var(--gold2);font-size:.95rem">📤 Registro de envío de documentación</b>
+      <button type="button" onclick="document.getElementById('docEnvModal').remove()" aria-label="Cerrar" style="background:none;border:none;color:var(--muted);font-size:1.3rem;cursor:pointer">✕</button>
+    </div>
+    ${campo('Número de instalación',`<input id="docEnvInst" inputmode="numeric" autocomplete="off" value="${inst||''}" style="${inp}">`)}
+    ${campo('Número de mantenimiento',`<input id="docEnvMant" inputmode="numeric" autocomplete="off" value="${nMant||''}" style="${inp}">`)}
+    ${campo('Fecha del mantenimiento',`<input id="docEnvFecha" type="date" max="${hoy}" value="${docEnvFecha(fecha)}" style="${inp}">`)}
+    ${campo('Matrícula del técnico',`<input value="${mat}" disabled style="${inp};opacity:.7">`)}
+    <span style="display:block;font-size:.62rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:5px">Tipo de documentación</span>
+    <div id="docEnvTipos" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+      ${['PARTE DE SERVICIO','DOCUMENTACIÓN COMPLETA'].map(t=>`<button type="button" data-t="${t}" onclick="docEnvTipo(this)" style="padding:11px 6px;background:var(--s2);border:1px solid var(--border2);border-radius:10px;color:var(--text);font:700 .7rem var(--font);cursor:pointer">${t.charAt(0)+t.slice(1).toLowerCase()}</button>`).join('')}
+    </div>
+    ${foto('parte','Foto del parte de servicio')}
+    ${foto('albaran','Foto del albarán de envío')}
+    <div id="docEnvMsg" style="font-size:.75rem;min-height:1.1em;margin:4px 0 10px;color:var(--orange)"></div>
+    <button type="button" id="docEnvBtn" onclick="docEnvEnviar()" style="width:100%;padding:13px;background:linear-gradient(135deg,var(--gold3),var(--gold2));color:#1a1405;border:none;border-radius:12px;font:800 .85rem var(--font);cursor:pointer">Enviar registro</button>
+  </div>`;
+  ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
+  document.body.appendChild(ov);
+  
+}
+function docEnvTipo(b){
+  DOCENV.tipo=b.dataset.t;
+  document.querySelectorAll('#docEnvTipos button').forEach(x=>{ const on=x===b; x.style.background=on?'rgba(201,168,76,.18)':'var(--s2)'; x.style.borderColor=on?'var(--gold)':'var(--border2)'; x.style.color=on?'var(--gold2)':'var(--text)'; });
+}
+// Reduce la foto (lado mayor 1600 px, JPEG) para que suba rápido con poca cobertura
+function docEnvReducir(file){
+  return new Promise((ok,ko)=>{
+    const url=URL.createObjectURL(file), img=new Image();
+    img.onload=()=>{ const k=Math.min(1,1600/Math.max(img.width,img.height)); const c=document.createElement('canvas');
+      c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg',0.72)); };
+    img.onerror=()=>{ URL.revokeObjectURL(url); ko(new Error('No se pudo leer la foto')); };
+    img.src=url;
+  });
+}
+async function docEnvFoto(k, input){
+  const f=input.files&&input.files[0]; if(!f) return;
+  const txt=document.getElementById('docEnvTxt_'+k); txt.textContent='Preparando…';
+  try{ DOCENV.fotos[k]=await docEnvReducir(f);
+    const p=document.getElementById('docEnvPrev_'+k); p.src=DOCENV.fotos[k]; p.style.display='block'; txt.textContent='✓ Foto lista · toca para cambiarla'; }
+  catch(e){ txt.textContent='📷 '+e.message; }
+}
+async function docEnvEnviar(repetir){
+  const v=id=>document.getElementById(id).value.trim();
+  const msg=document.getElementById('docEnvMsg'), btn=document.getElementById('docEnvBtn');
+  const datos={instalacion:v('docEnvInst').replace(/\D/g,''), mantenimiento:v('docEnvMant').replace(/\D/g,''), fecha:v('docEnvFecha'), tipo:DOCENV.tipo,
+    fotoParte:DOCENV.fotos.parte, fotoAlbaran:DOCENV.fotos.albaran};
+  const falta=[!datos.instalacion&&'el número de instalación', !datos.mantenimiento&&'el número de mantenimiento', !datos.fecha&&'la fecha',
+    !datos.tipo&&'el tipo de documentación', !datos.fotoParte&&'la foto del parte', !datos.fotoAlbaran&&'la foto del albarán'].filter(Boolean);
+  if(falta.length){ msg.style.color='var(--orange)'; msg.textContent='Falta '+falta.join(', ')+'.'; return; }
+  btn.disabled=true; btn.style.opacity='.6'; btn.textContent='Enviando…'; msg.textContent='';
+  try{
+    const r=await fetch(VD_URL('doc-enviada'),{method:'POST',headers:{'Content-Type':'text/plain'},
+      body:JSON.stringify(Object.assign({mat:USUARIO_TRACK_ID, dni:CUMPH_DNI, repetir:!!repetir}, datos))});
+    const j=await r.json();
+    if(!j.ok){
+      if(j.repetido){ msg.style.color='var(--orange)'; msg.innerHTML='Ya registraste ese envío. <a href="#" onclick="docEnvEnviar(true);return false" style="color:var(--gold2)">Registrarlo otra vez</a>'; }
+      else { msg.style.color='#e05a4a'; msg.textContent='No se pudo guardar: '+(j.error||'error'); }
+      btn.disabled=false; btn.style.opacity='1'; btn.textContent='Enviar registro'; return;
+    }
+  }catch(e){ msg.style.color='#e05a4a'; msg.textContent='No se pudo enviar (revisa la cobertura) y vuelve a intentarlo.'; btn.disabled=false; btn.style.opacity='1'; btn.textContent='Enviar registro'; return; }
+  DOCENV_HECHOS[datos.mantenimiento]=true;
+  document.getElementById('docEnvModal').remove();
+  if(window.vaConfeti) window.vaConfeti();
+  if(CURRENT_TEC) renderDocsPendientes(CURRENT_TEC.id,'docsPendientesMain');
 }
 
 function renderDocsEquipo(jeId, containerId){
