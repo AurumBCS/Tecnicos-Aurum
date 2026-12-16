@@ -1075,6 +1075,7 @@ let VACACIONES_DATA = {};
 const VACACIONES_VISIBLES = false;
 let MEDALIA_COORD_DATA = {};
 let MEDALIA_DETALLE_DATA = {}; // mat -> [{mant, fecha, nota, comentario}], una entrada por encuesta
+let MEDALIA_ULTIMA_FECHA = ''; // "AAAA-MM-DD" de la encuesta más reciente: corte de los datos de Verisure (16/12/2026)
 let MEDALIA_MES_ACTUAL = ''; // "AAAA-MM" del mes mas reciente con encuestas, calculado del propio detalle
 let CUM_DATA = {};
 let RM_DATA = {};
@@ -2558,7 +2559,12 @@ function renderMedialiaCoord(){
     {nombre:'Zonas 6 y 7',zonas:['06','07','6','7','3306','3307']}
   ];
 
-  let html=`<div class="section-head" style="margin-top:20px">🏆 Medalia - CFL Interacción</div>`;
+  // Corte de los datos (16/12/2026): el informe de Verisure llega martes y jueves con las encuestas hasta el día
+  // anterior; así se sabe con qué fecha comparar si otra cuenta da distinto. Solo cuentan los "Si Cuenta"
+  // (los nuevos, con menos de 3 meses, salen como "#VALUE!" en el Cuadrante y no cuentan).
+  const corteMed = MEDALIA_ULTIMA_FECHA ? MEDALIA_ULTIMA_FECHA.slice(8,10)+'/'+MEDALIA_ULTIMA_FECHA.slice(5,7) : '';
+  let html=`<div class="section-head" style="margin-top:20px">🏆 Medalia - CFL Interacción</div>`
+    + (corteMed ? `<div style="font-size:.7rem;color:var(--muted);margin:-4px 0 6px">Encuestas hasta el ${corteMed} · solo técnicos que cuentan para la empresa</div>` : '');
 
   // Objetivo de CFL por zona (solo para GD5381): el promedio de los tecnicos
   // que cuentan de CADA zona tiene que estar en >= 9.4, por separado. Si no
@@ -4465,7 +4471,8 @@ async function loadMedialiaCoord(){
         const mat=String(row['mat']||'').trim().toUpperCase();
         const promedio=parseFloat(String(row['promedio']||'0').replace(',','.'))||0;
         const cantidad=parseInt(row['cantidad'])||0;
-        if(mat && promedio>0) MEDALIA_COORD_DATA[mat]={promedio,cantidad};
+        // Un 0 de media también cuenta (16/12/2026: con promedio>0 se perdía un 0 de zona 7 y salía 9,50 en vez de 9,19)
+        if(mat && cantidad>0) MEDALIA_COORD_DATA[mat]={promedio,cantidad};
       });
       console.log('Medalia cargada:',Object.keys(MEDALIA_COORD_DATA).length,'técnicos');
     }
@@ -4483,7 +4490,7 @@ async function loadMedaliaDetalle(){
     const rows=parseCSV(csv);
     if(rows.length>0){
       const byMat={};
-      let mesMasReciente='';
+      let mesMasReciente='', ultimaFecha='';
       rows.forEach(row=>{
         const mat=String(row['mat']||'').trim().toUpperCase();
         const mant=String(row['mantenimiento']||'').trim();
@@ -4495,9 +4502,11 @@ async function loadMedaliaDetalle(){
         byMat[mat].push({mant,fecha,nota,comentario});
         const clave=fecha.slice(0,7); // "AAAA-MM"
         if(clave.length===7 && clave>mesMasReciente) mesMasReciente=clave;
+        if(/^\d{4}-\d{2}-\d{2}/.test(fecha) && fecha.slice(0,10)>ultimaFecha) ultimaFecha=fecha.slice(0,10);
       });
       MEDALIA_DETALLE_DATA=byMat;
       MEDALIA_MES_ACTUAL=mesMasReciente;
+      MEDALIA_ULTIMA_FECHA=ultimaFecha;
       console.log('Medalia detalle cargado:',Object.keys(MEDALIA_DETALLE_DATA).length,'técnicos · mes:',MEDALIA_MES_ACTUAL);
     }
   }catch(e){console.log('Medalia detalle error:',e.message);}
