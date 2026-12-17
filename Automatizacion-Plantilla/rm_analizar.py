@@ -74,8 +74,19 @@ def _enviar(filas):
     datos = {"key": _entorno("RECUENTOS_KEY"), "filas": filas}
     req = urllib.request.Request(_entorno("RECUENTOS_SCRIPT_URL") + "?type=rm-analisis",
                                  data=json.dumps(datos).encode(), headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        res = json.loads(r.read().decode())
+    # Si a la vez escribe otra tarea (agenda_vivo, cada 20 min), el Apps Script no consigue el bloqueo
+    # en 20 s y Google devuelve una página de error en vez de JSON (16/12 18:34): esperar y reintentar.
+    for intento in range(1, 5):
+        with urllib.request.urlopen(req, timeout=120) as r:
+            texto = r.read().decode()
+        try:
+            res = json.loads(texto)
+            break
+        except ValueError:
+            if intento == 4:
+                raise RuntimeError("El Apps Script no devolvio JSON al guardar el analisis: " + texto[:200])
+            print(f"[rm] el Apps Script no respondio bien (intento {intento}): se reintenta en {30 * intento} s")
+            time.sleep(30 * intento)
     if not res.get("ok"):
         raise RuntimeError("El Apps Script no guardo el analisis: " + str(res.get("error")))
     print(f"[rm] guardadas {res.get('nuevas')} nuevas / {res.get('actualizadas')} actualizadas")
