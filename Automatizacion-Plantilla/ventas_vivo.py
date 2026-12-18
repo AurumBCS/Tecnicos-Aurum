@@ -132,10 +132,14 @@ def detectar(page, csvs, hoy, post, clave, filas_de, cierre=False):
     ventas = res.get("ventas") or []
     print(f"[ventas] {len(filas)} fichas leídas de {len(nuevos)} nuevas ({len(errores)} sin leer): "
           f"{len(ventas)} con venta; {res.get('duplicados', 0)} filas del Form repetidas borradas")
+    # Las de un mantenimiento de VaP no se registran solas: el técnico las revisa en la app (Gustavo, 18/12/2026)
     return [{"mat": v["mat"], "id": "venta:" + v["n"], "url": URL_APP,
-             "titulo": f"🛒 Venta registrada · Mto {v['n']}",
-             "cuerpo": f"{v['texto']}. Ya está en el registro de ventas (no hace falta el Form). "
-                       "Si algo no cuadra, corrígela en la app."} for v in ventas]
+             "titulo": f"🛒 Venta por revisar (VaP) · Mto {v['n']}" if v.get("revisar")
+             else f"🛒 Venta registrada · Mto {v['n']}",
+             "cuerpo": f"Es un mantenimiento de VaP: lo que vendió VaP no cuenta. Si ampliaste algo más ({v['texto']}), "
+                       "confírmalo en la app; si no, edítala y déjala sin equipos." if v.get("revisar")
+             else f"{v['texto']}. Ya está en el registro de ventas (no hace falta el Form). "
+                  "Si algo no cuadra, corrígela en la app."} for v in ventas]
 
 
 def _n(x):
