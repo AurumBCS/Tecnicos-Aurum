@@ -457,7 +457,7 @@ def _escribir_como_persona(page, selector, texto):
     page.wait_for_timeout(800)  # animacion de entrada de la pantalla
     # focus() en vez de click(): en la Lambda el pie de pagina de Microsoft
     # (#footerLinks) queda encima del campo e intercepta los clics (visto en vivo).
-    campo.focus()
+    campo.focus(timeout=10000)
     campo.fill("")
     campo.press_sequentially(texto, delay=40)
     page.wait_for_timeout(300)
@@ -662,7 +662,11 @@ def iniciar_sesion_microsoft(page, correo, clave):
         if campo_clave is not None:
             if contrasena_enviada >= 3:
                 raise RuntimeError("Microsoft sigue pidiendo la contraseña")
-            escrito = _escribir_como_persona(page, campo_clave, clave)
+            try:
+                escrito = _escribir_como_persona(page, campo_clave, clave)
+            except Exception as e:
+                print(f"[microsoft] el campo de la contraseña desaparecio al escribir: {str(e).splitlines()[0][:120]}")
+                continue
             print(f"[microsoft] contraseña escrita: {escrito} de {len(clave)} caracteres")
             contrasena_enviada += 1
             continue
@@ -676,7 +680,13 @@ def iniciar_sesion_microsoft(page, correo, clave):
             correo_enviado += 1
             if correo_enviado > 3:
                 raise RuntimeError("Microsoft vuelve una y otra vez a pedir el correo (bucle) -- ver pantallas en el log")
-            _escribir_como_persona(page, campo_correo, correo_ms)
+            try:
+                _escribir_como_persona(page, campo_correo, correo_ms)
+            except Exception as e:
+                # El campo estaba y desaparecio al ir a escribir (Microsoft cambio de pantalla solo):
+                # 17/12 21:00 agenda_vivo fallo con "Locator.focus: Timeout". Se vuelve a mirar la pantalla.
+                print(f"[microsoft] el campo del correo desaparecio al escribir: {str(e).splitlines()[0][:120]}")
+                continue
             print("[microsoft] correo escrito")
             continue
 
