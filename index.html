@@ -5556,18 +5556,19 @@ async function renderVentasMias(contId, recargar){
   }
   vdPintar(contId);
 }
+function vdPend(v){ return v.estado==='PENDIENTE' || v.estado==='PENDIENTE VAP'; }   // PENDIENTE VAP: de VaP, no se registra sola (18/12/2026)
 function vdCat(ref){ return (VD.d.catalogo||[]).find(x=>x.ref===ref) || {ref, desc:'', cuota:0}; }
 function vdDia(d){ return ['dom','lun','mar','mié','jue','vie','sáb'][new Date(d+'T12:00:00').getDay()]+' '+Number(d.slice(8))+'/'+Number(d.slice(5,7)); }
 function vdLinea(x){ const c=vdCat(x.ref); return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:.8rem;padding:2px 0"><span><b>${cumphEsc(x.ref)}</b> ×${x.cant}${c.desc?` <span style="color:var(--muted);font-size:.72rem">${cumphEsc(c.desc.replace(/^1 /,''))}</span>`:''}</span><span style="color:var(--muted);white-space:nowrap">${c.cuota?prodN(c.cuota)+' €/mes':''}</span></div>`; }
 function vdNuevoEdit(v){
   const f = v.final || {};
   return {n:v.n, items:JSON.parse(JSON.stringify((f.items&&f.items.length?f.items:v.items)||[])), forma:f.forma||'CUOTA FIJA',
-    insitu:f.insitu||'SI', vap:f.vap||'NO', doc:f.doc||'NO', importe:'', equipos: v.estado!=='PENDIENTE' || !v.items.length};
+    insitu:f.insitu||'SI', vap:f.vap||(v.estado==='PENDIENTE VAP'?'SI':'NO'), doc:f.doc||'NO', importe:'', equipos: !vdPend(v) || !v.items.length};
 }
 function vdPintar(contId){
   const el = document.getElementById(contId); if(!el || !VD.d) return;
   const vs = VD.d.ventas||[];
-  const pend = vs.filter(v=>v.estado==='PENDIENTE'), conf = vs.filter(v=>v.estado==='CONFIRMADA');
+  const pend = vs.filter(vdPend), conf = vs.filter(v=>v.estado==='CONFIRMADA');
   const otros = vs.filter(v=>(v.estado==='SIN VENTA' || v.estado==='NO VENTA') && v.editable);
   const btn = (bg,col) => `padding:9px 10px;border-radius:8px;border:${bg==='none'?'1px solid var(--border2)':'none'};background:${bg==='none'?'var(--s2)':bg};color:${col};font-weight:800;font-size:.74rem;cursor:pointer`;
   const chip = (k, val, txt) => { const on = VD.edit[k]==='SI'; return `<button onclick="VD.edit.${k}='${on?'NO':'SI'}';vdPintar('${contId}')" style="padding:5px 8px;border-radius:14px;font-size:.68rem;border:1px solid ${on?'var(--green)':'var(--border2)'};background:${on?'rgba(61,170,110,.15)':'var(--s2)'};color:${on?'var(--green)':'var(--muted)'}">${txt}: ${on?'Sí':'No'}</button>`; };
@@ -5576,9 +5577,9 @@ function vdPintar(contId){
     const cab = `<div style="font-size:.72rem;color:var(--muted)">Mto <b style="color:var(--text)">${cumphEsc(v.n)}</b> · Inst. ${cumphEsc(v.inst||'—')} · ${vdDia(v.dia)}${v.panel?' · '+cumphEsc(v.panel):''}</div>`;
     if(!abierto){
       const items = (v.final&&v.final.items&&v.final.items.length) ? v.final.items : v.items;
-      const acciones = v.estado==='PENDIENTE'
+      const acciones = vdPend(v)
         ? `<div style="display:flex;gap:6px;margin-top:8px"><button onclick="vdConforme('${v.n}','${contId}')" style="flex:1;${btn('var(--green)','#fff')}">✅ Conforme</button><button onclick="vdAbrir('${v.n}','${contId}',true)" style="flex:1;${btn('none','var(--text)')}">✏️ Editar equipos</button></div>
-           <div style="font-size:.64rem;color:var(--muted);margin-top:4px">Conforme = anexo in situ, cuota fija, sin VAP ni documentación manual. Si no es así, pulsa Editar.</div>`
+           <div style="font-size:.64rem;color:var(--muted);margin-top:4px">${v.estado==='PENDIENTE VAP'?'⚠️ Mantenimiento de VaP: lo que vendió VaP no cuenta. Confirma solo lo que ampliaste tú (Conforme = anexo in situ, cuota fija, VAP, sin documentación manual). Si no ampliaste nada, pulsa Editar y quita los equipos.':'Conforme = anexo in situ, cuota fija, sin VAP ni documentación manual. Si no es así, pulsa Editar.'}</div>`
         : v.editable ? `<div style="margin-top:6px"><button onclick="vdAbrir('${v.n}','${contId}',false)" style="${btn('none','var(--text)')}">✏️ Corregir</button></div>` : '';
       const extra = v.final ? `<div style="font-size:.66rem;color:var(--muted);margin-top:2px">${cumphEsc(v.final.forma)} · ${prodN(v.final.importe)} € · anexo in situ: ${v.final.insitu==='SI'?'sí':'no'}${v.final.vap==='SI'?' · VAP':''}${v.final.doc==='SI'?' · doc. manual':''}</div>` : '';
       return `<div style="background:var(--s1);border:1px solid var(--border2);border-radius:10px;padding:9px 10px;margin-top:8px">${cab}<div style="margin-top:4px">${items.map(vdLinea).join('')}</div>${extra}${acciones}</div>`;
@@ -5643,7 +5644,7 @@ async function vdEnviar(datos){
 }
 async function vdConforme(n, contId){
   const v=(VD.d.ventas||[]).find(x=>x.n===n); if(!v) return;
-  try{ await vdEnviar({n, items:v.items, forma:'CUOTA FIJA', insitu:'SI', vap:'NO', doc:'NO'}); }
+  try{ await vdEnviar({n, items:v.items, forma:'CUOTA FIJA', insitu:'SI', vap:v.estado==='PENDIENTE VAP'?'SI':'NO', doc:'NO'}); }
   catch(e){ alert('No se pudo guardar: '+e.message); return; }
   VD.edit=null; await renderVentasMias(contId, true);
   try{ renderProdMes('prodMain',{mat:USUARIO_TRACK_ID}); }catch(e){}
