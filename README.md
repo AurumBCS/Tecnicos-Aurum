@@ -92,7 +92,7 @@ Los sheets publicados como CSV que usa el script directamente (no pasan por `act
 
 | Uso | URL publicada |
 |-----|---------------|
-| Cuadrante (auth + jerarquía) | `https://docs.google.com/spreadsheets/d/e/ENLACE-RETIRADO/pub?output=csv` |
+| Cuadrante (auth + jerarquía) | Retirado el 21/12/2026: el Cuadrante ya no se lee de una copia publicada |
 | Medalia CFL | `https://docs.google.com/spreadsheets/d/e/2PACX-1vTIbmLaEbAJoZj7d_lJqtIV-gbx2kTiumryL-Q7fpvkxvCs3PBaMiDCHTYpWHU-SQ1loy9eAT0G1X9n/pub?output=csv` |
 | Vacaciones | `https://docs.google.com/spreadsheets/d/e/2PACX-1vR9A0fhBk2ViKKewyKP8rJz364_MsEwi8CD_DEIjokUAeZiJzieR1k3KuZm6Kx9B68YrNTtalq8peFn/pub?output=csv` |
 
