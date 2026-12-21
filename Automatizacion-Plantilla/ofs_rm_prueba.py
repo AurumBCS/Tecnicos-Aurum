@@ -375,15 +375,39 @@ def _abrir_pestanas(page, cuantas):
     return extras
 
 
-def leer_varias(page, numeros, capturas, errores, cada=None, hilos=None, historico=False):
+def leer_varias(page, numeros, capturas, errores, cada=None, hilos=None, historico=False, directo=False,
+                filas_csv=None):
     """Lee muchas fichas con varias pestañas a la vez en la misma sesion de Oracle.
     Devuelve {numero: ficha | "no visible" | None}. cada(resultados) se llama cada 10 fichas o mas
     (avance, guardado parcial). FICHAS_HILOS=1 lo deja como antes, de una en una (asi va en la Lambda).
-    historico=True: ademas abre el "Histórico" de cada ficha (ficha["historial_actividad"]), para Puntualidad."""
+    historico=True: ademas abre el "Histórico" de cada ficha (ficha["historial_actividad"]), para Puntualidad.
+    directo=True (19/12/2026): pide las fichas a Oracle sin abrirlas en pantalla (ficha_directa.py); las que no
+    salgan así se leen por pantalla. filas_csv={numero: fila del CSV del día} da el tipo, la hora y el
+    historial atípico, que la petición directa no trae como la pantalla."""
     if hilos is None:
         hilos = int(os.environ.get("FICHAS_HILOS") or (1 if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") else 3))
     pendientes = list(dict.fromkeys(numeros))
     resultados, extras, avisado, lotes_malos = {}, [], 0, 0
+    if directo and not historico:
+        import ficha_directa
+        if ficha_directa.activo():
+            ficha_directa.escuchar(page)
+            resto = []
+            for i, numero in enumerate(pendientes):
+                if not ficha_directa.activo():
+                    resto += pendientes[i:]
+                    break
+                if not ficha_directa.listo():
+                    # Aún sin las peticiones apuntadas: esta ficha por pantalla (y así se apuntan)
+                    resultados[numero] = _leer(page, numero, capturas, errores)
+                    continue
+                ficha = ficha_directa.leer(page, numero, (filas_csv or {}).get(numero))
+                if ficha:
+                    print(f"[rm] {numero}: ficha leida (directa)")
+                    resultados[numero] = ficha
+                else:
+                    resto.append(numero)
+            pendientes = resto
     if hilos > 1 and len(pendientes) >= 20:
         extras = _abrir_pestanas(page, hilos - 1)
         if extras:

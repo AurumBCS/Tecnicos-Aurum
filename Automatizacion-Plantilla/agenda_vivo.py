@@ -183,7 +183,7 @@ def sugerencias_nuevas(page, csvs, hoy, ya):
         return []
     lote = pendientes[:MAX_FICHAS_PASADA]
     print(f"[vivo] sugerencias: {len(pendientes)} mantenimientos de hoy sin leer, se leen {len(lote)}")
-    res = ofs_rm_prueba.leer_varias(page, lote, [], [])
+    res = ofs_rm_prueba.leer_varias(page, lote, [], [], directo=True, filas_csv=dict(_filas(csvs)))
     filas = {f["numero"]: f for f in ruta_sugerencias._filas_ruta(csvs, hoy)}
     datos = [dict(filas[n], ficha=res[n]) for n in lote if isinstance(res.get(n), dict)]
     sug = ruta_sugerencias.sugerencias(datos)

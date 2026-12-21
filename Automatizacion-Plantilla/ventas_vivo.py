@@ -118,7 +118,7 @@ def detectar(page, csvs, hoy, post, clave, filas_de, cierre=False):
     # Aunque no haya nuevos se llama a ventas-detectadas: en cada pasada quita los duplicados con el Form
     while len(lote) < len(nuevos) and time.monotonic() < fin:
         trozo = nuevos[len(lote):len(lote) + LOTE]
-        fichas.update(ofs_rm_prueba.leer_varias(page, [x["n"] for x in trozo], [], errores, hilos=1))
+        fichas.update(ofs_rm_prueba.leer_varias(page, [x["n"] for x in trozo], [], errores, hilos=1, directo=True))
         lote += trozo
     filas = []
     for x in lote:
@@ -130,6 +130,8 @@ def detectar(page, csvs, hoy, post, clave, filas_de, cierre=False):
                               vap=_vap(f)))
     res = post("ventas-detectadas", {"key": clave, "dia": hoy, "filas": filas})
     ventas = res.get("ventas") or []
+    import ficha_directa
+    print(f"[ventas] {ficha_directa.resumen()} (acumulado de la pasada)")
     print(f"[ventas] {len(filas)} fichas leídas de {len(nuevos)} nuevas ({len(errores)} sin leer): "
           f"{len(ventas)} con venta; {res.get('duplicados', 0)} filas del Form repetidas borradas")
     # Las de un mantenimiento de VaP no se registran solas: el técnico las revisa en la app (Gustavo, 18/12/2026)
