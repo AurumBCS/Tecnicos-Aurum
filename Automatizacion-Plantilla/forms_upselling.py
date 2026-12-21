@@ -65,12 +65,22 @@ def _apps_script(accion, **datos):
     cuerpo = dict(datos, mat="LAMBDA", accion=accion, token=_entorno("UPS_TOKEN"))
     req = urllib.request.Request(_entorno("UPS_SCRIPT_URL"), data=json.dumps(cuerpo).encode(),
                                  headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        texto = r.read().decode()
-    try:
-        res = json.loads(texto)
-    except ValueError:
-        raise RuntimeError("El Apps Script no devolvio JSON (¿falta la linea ups- en doPost?): " + texto[:300])
+    # Hasta 3 intentos si el Apps Script no contesta o no devuelve JSON (18/12/2026: se colgó al marcar el
+    # lote como terminado y el lote se quedó en "Enviando" con las 21 filas ya enviadas). Las acciones ups-lambda-*
+    # se pueden repetir sin problema: ponen el mismo estado otra vez.
+    for intento in (1, 2, 3):
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                texto = r.read().decode()
+            res = json.loads(texto)
+            break
+        except (OSError, ValueError) as e:
+            if intento == 3:
+                if isinstance(e, ValueError):
+                    raise RuntimeError("El Apps Script no devolvio JSON (¿falta la linea ups- en doPost?): " + texto[:300])
+                raise
+            print(f"[upselling] el Apps Script no respondio bien en {accion} ({str(e)[:80]}): se reintenta en {20 * intento} s")
+            time.sleep(20 * intento)
     if not res.get("ok"):
         raise RuntimeError("Error del Apps Script: " + str(res.get("error")))
     return res

@@ -42,7 +42,7 @@ FALLOS_PARA_APAGAR = 3
 
 _cap = {}             # peticiones apuntadas: {"search": (url, cuerpo, cabeceras), "write": (url, campos, cabeceras)}
 _escuchando = set()   # páginas con el escuchador puesto
-_estado = {"fallos": 0, "apagado": False, "leidas": 0, "a_pantalla": 0}
+_estado = {"fallos": 0, "apagado": False, "leidas": 0, "a_pantalla": 0, "otra_empresa": 0}
 
 
 def activo():
@@ -180,7 +180,7 @@ def _fallo(numero, motivo):
 
 
 def leer(page, numero, fila_csv=None):
-    """Ficha (dict) o None si hay que leerla por pantalla."""
+    """Ficha (dict), "no visible" (otra empresa) o None si hay que leerla por pantalla."""
     if not listo():
         return None
     try:
@@ -191,11 +191,19 @@ def leer(page, numero, fila_csv=None):
         if not r.ok:
             return _fallo(numero, f"búsqueda HTTP {r.status}")
         grupos = r.json()
-        filas = [f for g in (grupos if isinstance(grupos, list) else [])
-                 for f in ((g or {}).get("value") or {}).get("rows", []) or []]
-        filas = [f for f in filas if re.search(rf"(?<!\d){numero}(?!\d)", str(f.get("identifier", "")))]
+        if not isinstance(grupos, list):
+            return _fallo(numero, "búsqueda con respuesta rara")
+        todas = [f for g in grupos for f in ((g or {}).get("value") or {}).get("rows", []) or []]
+        filas = [f for f in todas if re.search(rf"(?<!\d){numero}(?!\d)", str(f.get("identifier", "")))]
+        if not todas and any(str((g or {}).get("key")) == "appt_number" for g in grupos):
+            # Búsqueda válida (Oracle contesta con sus grupos de búsqueda: número, cliente, teléfono...; con la sesión
+            # caída no devuelve esa lista) y sin ningún resultado: es de otra empresa, igual que cuando la pantalla no
+            # la encuentra.
+            # Antes se buscaba por pantalla y se esperaban 20 s para lo mismo (21/12/2026).
+            _estado["otra_empresa"] += 1
+            return "no visible"
         if len(filas) != 1:
-            # 0: otra empresa o sesión caída; 2 o más: no se elige a ciegas. Lo decide la pantalla.
+            # 2 o más, o resultados que no son ese número: no se elige a ciegas. Lo decide la pantalla.
             _estado["a_pantalla"] += 1
             return None
         f = filas[0]
@@ -216,4 +224,5 @@ def leer(page, numero, fila_csv=None):
 
 
 def resumen():
-    return f"{_estado['leidas']} fichas por petición directa, {_estado['a_pantalla']} por pantalla"
+    return (f"{_estado['leidas']} fichas por petición directa, {_estado['otra_empresa']} de otra empresa, "
+            f"{_estado['a_pantalla']} por pantalla")

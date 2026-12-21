@@ -402,7 +402,10 @@ def leer_varias(page, numeros, capturas, errores, cada=None, hilos=None, histori
                     resultados[numero] = _leer(page, numero, capturas, errores)
                     continue
                 ficha = ficha_directa.leer(page, numero, (filas_csv or {}).get(numero))
-                if ficha:
+                if ficha == "no visible":
+                    print(f"[rm] {numero}: no sale en la busqueda (otra empresa, directa)")
+                    resultados[numero] = ficha
+                elif ficha:
                     print(f"[rm] {numero}: ficha leida (directa)")
                     resultados[numero] = ficha
                 else:

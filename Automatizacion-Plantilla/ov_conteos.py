@@ -29,6 +29,7 @@ import io
 import json
 import os
 import re
+import time
 import urllib.request
 from datetime import date, datetime
 from pathlib import Path
@@ -166,8 +167,17 @@ def _mandar(jefes, modo):
     datos = {"key": os.environ["RECUENTOS_KEY"].strip(), "tipo": "conteos", "modo": modo, "jefes": jefes}
     req = urllib.request.Request(os.environ["RECUENTOS_SCRIPT_URL"].strip() + "?type=recuentos-borradores",
                                  data=json.dumps(datos).encode(), headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=300) as r:
-        return json.loads(r.read().decode())
+    # Si el Apps Script no contesta (18/12/2026: 5 min colgado y el conteo no salió) se reintenta una vez.
+    # Es seguro: el Apps Script apunta cada conteo enviado (ENVIADO_conteos_<código>) y no lo repite.
+    for intento in (1, 2):
+        try:
+            with urllib.request.urlopen(req, timeout=240) as r:
+                return json.loads(r.read().decode())
+        except (OSError, ValueError) as e:   # timeout, red o respuesta que no es JSON
+            if intento == 2:
+                raise
+            print(f"[conteos] el Apps Script no respondió bien ({str(e)[:80]}): se reintenta en 30 s")
+            time.sleep(30)
 
 
 def main(fecha=None, codigos=None, excluir=(), modo=None):

@@ -299,23 +299,55 @@ def _id_descarga():
     return "".join(random.choices(string.ascii_lowercase + string.digits, k=18))
 
 
+# Descarga de los CSV en paralelo desde la propia consola (21/12/2026): de uno en uno eran ~21 s para 88 grupos.
+# Mismas peticiones y misma sesión; CSV_PARALELO=0 vuelve a la descarga de uno en uno.
+CSV_A_LA_VEZ = 6
+_JS_DESCARGAR = """async ([urls, n]) => {
+    const out = new Array(urls.length).fill(null);
+    let i = 0;
+    async function trabajador() {
+        while (i < urls.length) {
+            const k = i++;
+            try {
+                const r = await fetch(urls[k], { credentials: 'include' });
+                out[k] = r.ok ? new TextDecoder('utf-8').decode(await r.arrayBuffer()) : null;
+            } catch (e) { out[k] = null; }
+        }
+    }
+    await Promise.all(Array.from({ length: n }, trabajador));
+    return out;
+}"""
+
+
 def descargar_csv_grupos(page, fecha_iso):
     """Descarga el CSV de cada grupo Aurum para fecha_iso. Devuelve [(nombre, texto)]."""
-    resultados = []
-    for g in grupos_aurum(page):
-        url = (
-            f"{URL_CONSOLA}?m=gridexport&a=download&itype=manage&providerId={g['pid']}"
-            f"&date={fecha_iso}&panel=top&view=time&downloadId={_id_descarga()}&dates={fecha_iso}"
-        )
+    grupos = grupos_aurum(page)
+    urls = [
+        f"{URL_CONSOLA}?m=gridexport&a=download&itype=manage&providerId={g['pid']}"
+        f"&date={fecha_iso}&panel=top&view=time&downloadId={_id_descarga()}&dates={fecha_iso}"
+        for g in grupos
+    ]
+    textos = [None] * len(urls)
+    if os.environ.get("CSV_PARALELO", "1") != "0":
         try:
-            resp = page.request.get(url, timeout=60000)
-            if not resp.ok:
-                registrar_error("consola_sso", f"{g['nombre']}: HTTP {resp.status}")
-                continue
-            texto = resp.body().decode("utf-8-sig", errors="replace")
-            resultados.append((g["nombre"], texto))
+            textos = page.evaluate(_JS_DESCARGAR, [urls, CSV_A_LA_VEZ])
         except Exception as e:
-            registrar_error("consola_sso", f"{g['nombre']}: {e}")
+            print(f"[consola] descarga en paralelo no fue ({e.__class__.__name__}): se baja de uno en uno")
+            textos = [None] * len(urls)
+    resultados = []
+    for g, url, texto in zip(grupos, urls, textos):
+        if not isinstance(texto, str):
+            # Lo que no bajó en paralelo, de uno en uno como antes
+            try:
+                resp = page.request.get(url, timeout=60000)
+                if not resp.ok:
+                    registrar_error("consola_sso", f"{g['nombre']}: HTTP {resp.status}")
+                    continue
+                texto = resp.body().decode("utf-8-sig", errors="replace")
+            except Exception as e:
+                registrar_error("consola_sso", f"{g['nombre']}: {e}")
+                continue
+        resultados.append((g["nombre"], texto))
     print(f"[consola] CSV descargados: {len(resultados)} grupos")
     return resultados
 

@@ -415,7 +415,9 @@ MS_TIEMPO_TOTAL_SEG = 6 * 60  # todo el inicio de sesion, incluida la espera de 
 
 def _texto_pantalla(page):
     try:
-        return " ".join(page.locator("body").inner_text().split())[:160]
+        # timeout corto: si Microsoft está cambiando de pantalla, inner_text esperaba hasta 30 s
+        # (21/12/2026: 42 s parado tras elegir "código de verificación", 2 de 96 inicios de sesión)
+        return " ".join(page.locator("body").inner_text(timeout=3000).split())[:160]
     except Exception:
         return ""
 
@@ -435,7 +437,7 @@ def _campo_real(page, nombre):
     for i in range(loc.count()):
         campo = loc.nth(i)
         try:
-            if not campo.is_visible() or not campo.is_editable():
+            if not campo.is_visible() or not campo.is_editable(timeout=2000):
                 continue
             caja = campo.bounding_box()
             ancho = (page.viewport_size or {}).get("width", 1920)
