@@ -482,7 +482,40 @@ def codigo_totp(secreto, momento=None):
     return f"{(struct.unpack('>I', h[o:o + 4])[0] & 0x7FFFFFFF) % 1000000:06d}"
 
 
+class CodigoRechazado(RuntimeError):
+    """Microsoft no acepta el codigo de verificacion (TOTP) en este intento de entrada."""
+
+
+def _error_microsoft(page):
+    """Texto del mensaje de error que muestra Microsoft (para el registro), o ''."""
+    for sel in ("#idSpan_SAOTCC_Error_OTC", "#idDiv_SAOTCC_ErrorMsg", "#field-error", "[role=alert]", "[aria-live=assertive]"):
+        try:
+            l = page.locator(sel)
+            if l.count():
+                t = l.first.inner_text(timeout=1000).strip()
+                if t:
+                    return " ".join(t.split())[:200]
+        except Exception:
+            pass
+    return ""
+
+
 def iniciar_sesion_microsoft(page, correo, clave):
+    """Inicio de sesion de Microsoft. Si Microsoft no acepta el codigo de verificacion
+    (visto el 21/12 en la Lambda a las 14:40 y 15:10, tras tardar mas de un minuto en mostrar
+    la casilla del codigo; con la misma clave el Mac entraba bien), se empieza el inicio de
+    sesion otra vez desde cero, una sola vez y sin volver a mandar el aviso de aprobacion."""
+    inicio = page.url
+    try:
+        return _iniciar_sesion_microsoft(page, correo, clave)
+    except CodigoRechazado as e:
+        print(f"[microsoft] {e} -- se empieza el inicio de sesion otra vez")
+    page.wait_for_timeout(int((30 - time.time() % 30 + 1) * 1000))   # siguiente intervalo de 30 s
+    page.goto(inicio, wait_until="domcontentloaded")
+    return _iniciar_sesion_microsoft(page, correo, clave, reintento=True)
+
+
+def _iniciar_sesion_microsoft(page, correo, clave, reintento=False):
     """
     Completa el inicio de sesion de Microsoft con correo + contraseña y
     aprobacion en Microsoft Authenticator. Lanza RuntimeError con un mensaje
@@ -593,13 +626,21 @@ def iniciar_sesion_microsoft(page, correo, clave):
         if totp:
             campo_otc = page.locator("input[name=otc]:visible, #idTxtBx_SAOTCC_OTC:visible").first
             if campo_otc.count():
+                if codigos_enviados:
+                    error_ms = _error_microsoft(page)
+                    if error_ms:
+                        print(f"[microsoft] mensaje de Microsoft: {error_ms!r}")
                 if len(codigos_enviados) >= 3:
-                    raise RuntimeError("Microsoft no acepta el codigo de verificacion")
+                    raise CodigoRechazado("Microsoft no acepta el codigo de verificacion")
                 codigo = codigo_totp(totp)
                 if codigo in codigos_enviados:   # mismo intervalo de 30 s: esperar al siguiente
                     page.wait_for_timeout(int((30 - time.time() % 30 + 1) * 1000))
                     codigo = codigo_totp(totp)
-                campo_otc.fill(codigo)
+                try:
+                    campo_otc.fill(codigo, timeout=5000)
+                except Exception as e:   # la casilla cambio o desaparecio al ir a escribir: volver a mirar
+                    print(f"[microsoft] la casilla del codigo cambio al escribir: {type(e).__name__}")
+                    continue
                 codigos_enviados.append(codigo)
                 print(f"[microsoft] codigo de verificacion escrito (intento {len(codigos_enviados)})")
                 _clic_si_visible(page, "#idSubmit_SAOTCC_Continue", "input[type=submit]")
@@ -709,7 +750,7 @@ def iniciar_sesion_microsoft(page, correo, clave):
             continue
 
         # Aprobacion pendiente sin numero visible -> avisar una vez
-        if contrasena_enviada and not aviso_sin_numero and numero_avisado is None \
+        if contrasena_enviada and not aviso_sin_numero and not reintento and numero_avisado is None \
                 and ("Authenticator" in pantalla or "approve" in pantalla.lower() or "aprob" in pantalla.lower()):
             aviso_sin_numero = True
             enviar_aviso(
