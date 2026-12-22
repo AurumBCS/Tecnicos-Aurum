@@ -1342,6 +1342,7 @@ function campo(r, ...nombres){
   for(const n of nombres){ const v=r.__enc[normEnc(n)]; if(v!==undefined&&v!=='') return v; }
   return '';
 }
+const MAT_RESUMEN_CORREGIDA = {'375888':'375388'};
 function csvRow(r){
   // Columnas (en cualquier orden): Fecha,Técnico,Lab,Palito,MPal,ML-V,MA+B,A+B,Nec,UVen,Ventas,20%,Conv,Falt,RM,%RM,%Cum,Incum,PPA,Dev,Dev(€),NPS
   const tecRaw = campo(r,'Técnico') || '';
@@ -1367,6 +1368,9 @@ function csvRow(r){
     }
   }
   if(!id){ id = tecRaw; nombre = tecRaw; }
+  // Matrículas mal escritas en el Resumen App Claude: se enseñan con la del Cuadrante hasta que se corrijan allí
+  // (22/12/2026: el Resumen pone 375888 y el técnico es 375388)
+  id = MAT_RESUMEN_CORREGIDA[id] || id;
 
   return {
     id, nombre, provincia, raw: tecRaw,
