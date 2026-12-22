@@ -220,10 +220,10 @@ def main(event=None, context=None):
     hechas, errores, capturas = 0, [], []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, args=LAUNCH_ARGS)
-        opciones = {"viewport": {"width": 1600, "height": 1000}}
-        if SESION.exists():
-            opciones["storage_state"] = str(SESION)
-        ctx = browser.new_context(**opciones)
+        # Cada ronda entra desde cero (sin la sesion guardada de la anterior: Oracle no la acepta en otro
+        # navegador) y cierra sesion al acabar. El 22/12/2026 seis rondas sin cerrar dejaron Oracle sin
+        # responder en la septima (limite de 3 sesiones por usuario).
+        ctx = browser.new_context(viewport={"width": 1600, "height": 1000})
         page = ctx.new_page()
         try:
             consola_sso.entrar_a_consola(page, correo, clave)
@@ -238,7 +238,11 @@ def main(event=None, context=None):
                 ctx.storage_state(path=str(SESION))
             except Exception:
                 pass
-            browser.close()
+            consola_sso.cerrar_sesion(page)
+            try:
+                browser.close()
+            except Exception:
+                pass
 
     quedan = len(lista) - hechas
     print(f"[rm] ronda {ronda}: {hechas} analizadas, quedan {quedan}")

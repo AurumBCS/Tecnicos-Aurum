@@ -101,7 +101,39 @@ def _desde_url(event, context):
     return {"statusCode": 202, "body": "tarea arrancada"}
 
 
+def _cerrar_navegadores_sueltos():
+    """Cierra los Chromium que hayan quedado vivos de una tarea anterior en este mismo servidor de la Lambda
+    (solo corre una tarea a la vez, asi que cualquiera que haya es un resto). El 22/12/2026 un resto asi dejo
+    sin memoria la pasada de agenda_vivo de las 18:40 y su navegador se cerro al segundo."""
+    import os
+    import signal
+    yo = os.getpid()
+    cerrados = 0
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit() or int(pid) == yo:
+            continue
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                cmd = f.read().replace(b"\0", b" ").decode(errors="ignore")
+        except OSError:
+            continue
+        if "headless_shell" in cmd or "chrome" in cmd.lower():
+            try:
+                os.kill(int(pid), signal.SIGKILL)
+                cerrados += 1
+            except OSError:
+                pass
+    if cerrados:
+        print(f"[lambda] cerrados {cerrados} procesos de navegador de una tarea anterior", flush=True)
+
+
 def handler(event, context):
+    import os
+    if os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        try:
+            _cerrar_navegadores_sueltos()
+        except Exception as e:
+            print(f"[lambda] no se pudieron revisar los navegadores sueltos: {e}", flush=True)
     if isinstance(event, dict) and "requestContext" in event:
         return _desde_url(event, context)
     tarea = (event or {}).get("tarea")
