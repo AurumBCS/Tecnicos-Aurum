@@ -53,15 +53,9 @@ def calcular_fechas_objetivo(hoy=None):
       aprobacion), porque el sabado no se corre nada.
     (Si se lanzara a mano un sabado/domingo: el lunes.)
     """
-    hoy = hoy or datetime.now(ZoneInfo("Europe/Madrid")).date()  # Lambda corre en UTC
-    dia = hoy.weekday()  # 0 = lunes ... 4 = viernes, 5 = sabado, 6 = domingo
-    if dia == 4:
-        return [hoy + timedelta(days=1), hoy + timedelta(days=3)]
-    if dia == 5:
-        return [hoy + timedelta(days=2)]
-    if dia == 6:
-        return [hoy + timedelta(days=1)]
-    return [hoy + timedelta(days=1)]
+    # Desde el 23/12/2026 salta también los festivos (festivos.py)
+    import festivos
+    return festivos.proximos_dias_de_trabajo(hoy or datetime.now(ZoneInfo("Europe/Madrid")).date())  # Lambda corre en UTC
 
 
 def subir_excel(ruta_excel):

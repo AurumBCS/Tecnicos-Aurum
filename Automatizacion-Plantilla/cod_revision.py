@@ -40,7 +40,8 @@ CARPETA = Path(os.environ.get("COD_REVISION_DIR", "/Users/gustavoperez/Correo Re
 def dia_anterior(hoy=None):
     hoy = hoy or date.today()
     d = hoy - timedelta(days=1)
-    while d.weekday() >= 5:   # lunes revisa el viernes
+    import festivos
+    while d.weekday() >= 5 or festivos.es_festivo(d):   # lunes revisa el viernes; tras un festivo, el último día de trabajo
         d -= timedelta(days=1)
     return d
 

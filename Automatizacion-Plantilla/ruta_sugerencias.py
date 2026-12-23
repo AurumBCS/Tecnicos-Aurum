@@ -36,13 +36,8 @@ CARPETA_SALIDA = Path(os.environ.get("RUTA_SUGERENCIAS_DIR", Path(__file__).pare
 
 def fechas_objetivo(hoy=None):
     """Como descargar_ruta_y_subir.calcular_fechas_objetivo (sin importar requests)."""
-    hoy = hoy or datetime.now(ZoneInfo("Europe/Madrid")).date()
-    dia = hoy.weekday()
-    if dia == 4:
-        return [hoy + timedelta(days=1), hoy + timedelta(days=3)]
-    if dia == 5:
-        return [hoy + timedelta(days=2)]
-    return [hoy + timedelta(days=1)]
+    import festivos
+    return festivos.proximos_dias_de_trabajo(hoy or datetime.now(ZoneInfo("Europe/Madrid")).date())
 
 
 def _filas_ruta(csvs, fecha_iso):

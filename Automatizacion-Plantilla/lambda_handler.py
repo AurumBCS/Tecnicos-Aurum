@@ -148,6 +148,20 @@ def handler(event, context):
         print(f"[lambda] respaldo de {tarea} desactivado: no se hace nada")
         return {"ok": True, "respaldo": "desactivado"}
 
+    # Festivos (festivos.py, 23/12/2026): las tareas programadas no hacen nada. Lo que se lanza a mano o desde
+    # la app (pre-conteo de una lista, pruebas) sí se hace; {"forzar": true} lo fuerza igualmente.
+    # En los festivos de festivos.CON_CIERRE (sábados 26/12 y 2/1) sí se hacen el cierre de las 21:00 y el resumen de
+    # ventas: si algún técnico sale, sus ventas y su producción quedan registradas. El resto de festivos, nada.
+    import festivos
+    cierre_festivo = festivos.con_cierre() and (
+        (tarea == "agenda_vivo" and (event or {}).get("cierre")) or tarea == "ventas_resumen")
+    if tarea not in ("listar_buckets", "ov_prueba", "preconteo_lista", "ofs_rm_prueba") and not cierre_festivo \
+            and not (event or {}).get("forzar"):
+        import festivos
+        if festivos.es_festivo():
+            print(f"[lambda] {festivos.hoy_madrid()} es festivo: {tarea} no se hace")
+            return {"ok": True, "festivo": True}
+
     if tarea == "listar_buckets":
         # Diagnostico de una sola vez -- ver listar_buckets.py.
         import listar_buckets
