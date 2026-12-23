@@ -657,6 +657,7 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
     <div class="other-grid" id="otherGrid"></div>
     <div id="docsPendientesMain"></div>
     <div id="flotaMain"></div>
+    <div id="dietasMain"></div>
   </div>
 
   <!-- Panel equipo JE -->
@@ -700,6 +701,7 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"]{touch-act
 
       <!-- Pre-conteo: contar el coche del técnico antes del conteo periódico -->
       <div id="equipoPreconteo" style="margin-bottom:14px"></div>
+      <div id="equipoDietas" style="margin-bottom:14px"></div>
 
       <!-- Hero métricas promedio -->
       <div class="section-head">Promedios del equipo</div>
@@ -1896,6 +1898,7 @@ function renderMain(tec, returnToEquipo=false){
   }).join('');
 
   renderDocsPendientes(tec.id,'docsPendientesMain');
+  try{ renderDietasMias('dietasMain'); }catch(e){}
   renderMananaCard(tec.id,'mananaMain','mainPanel');
   if(!RUTA_SUG) loadRutaSugerencias().then(()=>{ if(CURRENT_TEC && CURRENT_TEC.id===tec.id) renderMananaCard(tec.id,'mananaMain','mainPanel'); });
   try{ PROD.off=0; renderProdMes('prodMain',{mat:tec.id}); }catch(e){}
@@ -1986,6 +1989,7 @@ function renderEquipoPanel(jeId){
   try{ renderPlanPR(); }catch(e){}
   PC_CONT = 'equipoPreconteo';
   renderPreconteo(jeId);
+  try{ renderDietasEquipo('equipoDietas'); }catch(e){}
   document.getElementById('equipoKpis').innerHTML = kpiHtml;
 
   // ── Rankings del equipo: mantenimientos, ventas, conversión, 20% ──
@@ -4257,6 +4261,240 @@ function osPanel(html){
   el.innerHTML='<div class="caja">'+html+'</div>'; el.querySelector('.caja').scrollTop=top;
 }
 function osCerrar(){ const el=document.getElementById('osPan'); if(el) el.remove(); OS.edit=null; if(OS_ADMIN_APP.includes(String(USUARIO_TRACK_ID).toUpperCase())) OS.je=null; }
+
+// ══════════════════════════════════════════════
+//  DIETAS Y OTROS (11/12/2026)
+//  El técnico rellena paso a paso lo acumulado del mes (dietas, formación, recomendaciones, asuntos propios, baja) y su
+//  JE lo coteja: aprueba o rechaza con comentario. Hoja «Dietas y otros», pestaña del mes. Sin justificantes.
+// ══════════════════════════════════════════════
+const DT = {mes:'', meses:[], mio:null, d:{}, paso:0, eq:null, abierto:false, ya:null, cargado:false};
+const DT_DIA_LIMITE = 3;   // se rellena del 1 al 3 (el Apps Script manda: esto solo decide si se enseña la tarjeta)
+const DT_LBL = {dietas:'Días desplazado', ciudad:'Lugares', fecha:'Desplazamientos',
+  formacion:'Días de formación', incorporacion:'Nueva incorporación', recomendacion:'Recomendaciones',
+  nombreRecomendacion:'Nombre recomendación', asuntos:'Asuntos propios (días)', baja:'Baja médica (días)'};
+const DT_EST = {PENDIENTE:['⏳','Pendiente de tu JE','#e0913a'], APROBADO:['✅','Aprobado','var(--green2)'], RECHAZADO:['❌','Rechazado: corrígelo','#e05a4a']};
+function dtMio(){ return USUARIO_TRACK_ID && CURRENT_TEC && String(CURRENT_TEC.id).toUpperCase()===String(USUARIO_TRACK_ID).toUpperCase(); }
+function dtTarjeta(ico, titulo, sub, onclick){
+  return `<a href="#" onclick="event.preventDefault();${onclick}" style="display:flex;gap:12px;align-items:center;background:var(--s1);border:1px solid var(--border);border-radius:13px;padding:12px 14px;text-decoration:none;margin-bottom:14px"><div style="font-size:1.6rem">${ico}</div><div style="flex:1"><div style="font-size:.8rem;font-weight:800;color:var(--text)">${titulo}</div><div style="font-size:.68rem;color:var(--muted);margin-top:2px">${sub}</div></div><div style="color:var(--gold2)">›</div></a>`;
+}
+// La tarjeta sale del 1 al 3 de cada mes y, pasado el día 3, solo si ya envió algo (para ver cómo va o corregir lo rechazado)
+async function renderDietasMias(contId){
+  const el=document.getElementById(contId); if(!el) return;
+  if(!dtMio()){ el.innerHTML=''; return; }
+  const hoy=new Date(), mesCierre=DT.mes||DT_MESES[(hoy.getMonth()+11)%12], plazo=hoy.getDate()<=DT_DIA_LIMITE;
+  if(!plazo && !DT.cargado){
+    el.innerHTML='';
+    if(!CUMPH_DNI) return;
+    try{ const r=await osLlamar('dietas',{accion:'ver'}); dtGuardarVer(r); }catch(e){ return; }
+  }
+  if(!plazo && !(DT.mio && DT.mio.estado)){ el.innerHTML=''; return; }
+  const est = DT.mio && DT.mio.estado ? DT_EST[DT.mio.estado] : null;
+  const sub = est ? `<b style="color:${est[2]}">${est[1]}</b>` : `Rellénalo antes del día ${DT_DIA_LIMITE}: dietas, formación, recomendaciones, asuntos propios y bajas`;
+  el.innerHTML = `<div class="section-head">Dietas y otros</div>`+dtTarjeta('🧾','Dietas y otros de '+osEsc(mesCierre), sub, 'dtAbrir()');
+}
+function dtGuardarVer(r){
+  DT.mes=r.mes; DT.meses=r.meses||[r.mes]; DT.mio=r.mio; DT.abierto=!!r.abierto; DT.ya=r.ya||null; DT.cargado=true;
+}
+async function dtAbrir(mes){
+  osPanel('<div class="cf-vacio">⏳ Cargando…</div>');
+  try{
+    const r=await osLlamar('dietas',{accion:'ver', mes:mes||''});
+    dtGuardarVer(r); DT.d=Object.assign({}, r.mio?r.mio.datos:{}); DT.paso=0;
+    renderDietasMias('dietasMain'); dtPintar();
+  }catch(e){ osPanel(`<div class="cf-vacio">❌ ${osEsc(e.message)}</div><button class="cf-btn" style="width:100%" onclick="osCerrar()">Cerrar</button>`); }
+}
+function dtResumenHtml(d){
+  const filas=Object.keys(DT_LBL).filter(k=>String(d[k]||'').trim()!=='' && String(d[k])!=='0');
+  return filas.length ? `<table style="width:100%;font-size:.76rem;border-collapse:collapse">${filas.map(k=>`<tr><td style="color:var(--muted);padding:3px 6px 3px 0;vertical-align:top">${DT_LBL[k]}</td><td style="padding:3px 0;font-weight:700">${k==='fecha'?osEsc(d[k]).split(' | ').join('<br>'):osEsc(d[k])}</td></tr>`).join('')}</table>` : '<div style="color:var(--muted);font-size:.76rem">Nada este mes.</div>';
+}
+// Preguntas en orden: [clave, pregunta, tipo, condición]
+const DT_PASOS = [
+  ['tDietas','¿Has tenido dietas?','sino'],
+  ['desp','Marca los días que estuviste desplazado y dónde','desp',d=>d.tDietas==='si'],
+  ['tFormacion','¿Has tenido días de formación con una nueva incorporación?','sino'],
+  ['formacion','¿Cuántos días de formación?','num',d=>d.tFormacion==='si'],
+  ['incorporacion','¿Cómo se llama la nueva incorporación?','txt',d=>d.tFormacion==='si'],
+  ['tRecom','¿Has recomendado a alguien que ha entrado a trabajar?','sino'],
+  ['recomendacion','¿Cuántas personas?','num',d=>d.tRecom==='si'],
+  ['nombreRecomendacion','¿Cómo se llama (o se llaman)?','txt',d=>d.tRecom==='si'],
+  ['tAsuntos','¿Has tenido días de asuntos propios?','sino'],
+  ['asuntos','¿Cuántos días?','num',d=>d.tAsuntos==='si'],
+  ['tBaja','¿Has tenido baja médica?','sino'],
+  ['baja','¿Cuántos días de baja?','num',d=>d.tBaja==='si'],
+];
+function dtSiNoInicial(){
+  const d=DT.d, t=(k,...ks)=>ks.some(x=>String(d[x]||'').trim()!==''&&String(d[x])!=='0')?'si':(d[k]||'');
+  d.tDietas=t('tDietas','dietas','ciudad','fecha'); d.tFormacion=t('tFormacion','formacion','incorporacion');
+  d.tRecom=t('tRecom','recomendacion','nombreRecomendacion'); d.tAsuntos=t('tAsuntos','asuntos'); d.tBaja=t('tBaja','baja');
+  if(!Array.isArray(d.desp)) d.desp=dtDespLeer(d.fecha);
+}
+// ── Dietas: uno o varios desplazamientos, cada uno con sus días y el lugar. Se rellena del 1 al 3 y va a la pestaña del
+//    mes que se cierra; los días pueden ser de ese mes o del anterior (Gustavo, 22/12/2026).
+//    En la hoja: Dietas = nº de días, Ciudad = lugares, Fecha = «28/11, 29/11 · Valencia | 3/12 · Madrid».
+//    Sin importe (no hay columna en la hoja; decisión de Gustavo 22/12/2026).
+const DT_MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+// Los dos meses que se pueden marcar: el anterior y el que se cierra (DT.mes). [{y, m}] con m de 0 a 11.
+function dtMesesCal(){
+  const hoy=new Date(), m=DT_MESES.indexOf(DT.mes)>=0?DT_MESES.indexOf(DT.mes):hoy.getMonth();
+  const y = m>hoy.getMonth()? hoy.getFullYear()-1 : hoy.getFullYear();
+  const a=new Date(y,m-1,1);
+  return [{y:a.getFullYear(), m:a.getMonth()}, {y, m}];
+}
+// Un día es «d/m» (p. ej. «28/11»). Lo antiguo sin mes («3») es del mes que se cierra.
+function dtDiaClave(d,m){ return d+'/'+(m+1); }
+function dtDiaOrden(k){ const [d,m]=k.split('/').map(Number), cal=dtMesesCal(), c=cal.find(x=>x.m===m-1)||cal[1]; return c.y*10000+m*100+d; }
+function dtDiasLeer(txt, mesPorDefecto){
+  return String(txt||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>{
+    const p=x.split('/').map(Number); return p.length>1 ? dtDiaClave(p[0],p[1]-1) : dtDiaClave(p[0],mesPorDefecto);
+  }).filter(k=>{ const [d,m]=k.split('/').map(Number); return d>=1&&d<=31&&m>=1&&m<=12; });
+}
+function dtDespLeer(txt){
+  const mc=dtMesesCal()[1].m;
+  const out=String(txt||'').split(' | ').map(x=>x.split(' · ')).filter(p=>p.length>=2).map(p=>({dias:dtDiasLeer(p[0],mc), lugar:p[1].trim(), vista:1}));
+  return out.length?out:[{dias:[],lugar:'',vista:1}];
+}
+// Días que ya declaró en la pestaña del mes anterior (no se pueden repetir)
+function dtYa(){
+  const ya=DT.ya||{}, m=DT_MESES.indexOf(ya.mes), out=new Set();
+  if(m<0) return out;
+  String(ya.fecha||'').split(' | ').forEach(t=>dtDiasLeer(t.split(' · ')[0], m).forEach(k=>out.add(k)));
+  return out;
+}
+function dtLimpioTxt(v){ return String(v||'').replace(/[|·]/g,' ').replace(/\s+/g,' ').trim(); }
+function dtPintarDesp(cab, pasos){
+  const cal=dtMesesCal(), L=DT.d.desp, ya=dtYa();
+  const cajas=L.map((e,i)=>{
+    const otros=new Set(L.flatMap((o,j)=>j===i?[]:o.dias)), v=e.vista===0?0:1, {y,m}=cal[v];
+    const nd=new Date(y,m+1,0).getDate(), hueco=(new Date(y,m,1).getDay()+6)%7;
+    const pest=cal.map((c,k)=>{ const n=e.dias.filter(x=>Number(x.split('/')[1])===c.m+1).length;
+      return `<button type="button" class="cf-btn${k===v?' prim':''}" style="flex:1;padding:6px;font-size:.74rem" onclick="DT.d.desp[${i}].vista=${k};dtPintar()">${DT_MESES[c.m]}${n?` (${n})`:''}</button>`; }).join('');
+    let cel=['L','M','X','J','V','S','D'].map(x=>`<div style="text-align:center;font-size:.62rem;color:var(--muted)">${x}</div>`).join('')+'<div></div>'.repeat(hueco);
+    for(let d=1; d<=nd; d++){
+      const k=dtDiaClave(d,m), sel=e.dias.includes(k), usado=otros.has(k), yaD=ya.has(k), off=usado||yaD;
+      cel+=`<button type="button" ${off?`disabled title="${yaD?'Ya lo declaraste en '+osEsc((DT.ya||{}).mes):'Ya está en otro desplazamiento'}"`:''} onclick="dtDespDia(${i},'${k}')" style="padding:7px 0;border-radius:8px;font-size:.8rem;font-weight:${sel?800:500};border:1px solid ${sel?'var(--green2)':'var(--border)'};background:${sel?'var(--green2)':'var(--s1)'};color:${sel?'#fff':off?'var(--muted)':'inherit'};opacity:${off?.35:1}">${d}</button>`;
+    }
+    return `<div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:.8rem">Desplazamiento ${i+1}</b>${L.length>1?`<button class="cf-btn" style="padding:3px 8px;font-size:.7rem" onclick="dtDespQuitar(${i})">Quitar</button>`:''}</div>
+      <div style="display:flex;gap:6px;margin-bottom:8px">${pest}</div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px">${cel}</div>
+      <div style="font-size:.7rem;color:var(--muted);margin-bottom:3px">${e.dias.length?'Días: '+e.dias.join(', '):'Toca los días en el calendario'}</div>
+      <input class="cf-input" style="width:100%;box-sizing:border-box;padding:10px" placeholder="¿Dónde? (por ejemplo: Valencia)" maxlength="80" value="${osEsc(e.lugar)}" oninput="DT.d.desp[${i}].lugar=this.value">
+    </div>`;
+  }).join('');
+  osPanel(cab+`<div style="font-size:.66rem;color:var(--muted);margin-bottom:6px">Pregunta ${DT.paso} de ${pasos.length}</div><div style="font-size:.95rem;font-weight:800;margin-bottom:4px">Marca los días que estuviste desplazado y dónde</div><div style="font-size:.7rem;color:var(--muted);margin-bottom:10px">Puedes marcar días de ${DT_MESES[cal[0].m]} y de ${DT_MESES[cal[1].m]}.</div>${cajas}
+    <button class="cf-btn" style="width:100%;margin-bottom:12px" onclick="DT.d.desp.push({dias:[],lugar:'',vista:1});dtPintar()">➕ Añadir otro desplazamiento</button>
+    <div style="display:flex;gap:8px"><button class="cf-btn" style="flex:1" onclick="DT.paso--;dtPintar()">← Atrás</button><button class="cf-btn prim" style="flex:2" onclick="dtDespSiguiente()">Siguiente →</button></div>`);
+}
+function dtDespDia(i,k){ const e=DT.d.desp[i], p=e.dias.indexOf(k); if(p>=0) e.dias.splice(p,1); else { e.dias.push(k); e.dias.sort((a,b)=>dtDiaOrden(a)-dtDiaOrden(b)); } dtPintar(); }
+function dtDespQuitar(i){ DT.d.desp.splice(i,1); dtPintar(); }
+function dtDespSiguiente(){
+  const L=DT.d.desp;
+  for(let i=0;i<L.length;i++){
+    const e=L[i], n=L.length>1?' del desplazamiento '+(i+1):'';
+    if(!e.dias.length){ alert('Marca en el calendario los días'+n+'.'); return; }
+    if(!dtLimpioTxt(e.lugar)){ alert('Escribe dónde fue'+n+'.'); return; }
+  }
+  DT.paso++; dtPintar();
+}
+function dtDespAplicar(d){
+  const L=(d.desp||[]).filter(e=>e.dias.length);
+  d.dietas=String(L.reduce((a,e)=>a+e.dias.length,0));
+  d.ciudad=[...new Set(L.map(e=>dtLimpioTxt(e.lugar)))].join(', ');
+  d.fecha=L.map(e=>`${e.dias.join(', ')} · ${dtLimpioTxt(e.lugar)}`).join(' | ');
+}
+function dtPasosVisibles(){ return DT_PASOS.filter(p=>!p[3]||p[3](DT.d)); }
+function dtPintar(msg){
+  const m=DT.mio, est=m&&m.estado?DT_EST[m.estado]:null, mesSel=DT.meses.length>1?`<select class="cf-input" style="width:100%;margin-bottom:10px" onchange="dtAbrir(this.value)">${DT.meses.map(x=>`<option${x===DT.mes?' selected':''}>${x}</option>`).join('')}</select>`:'';
+  const cab=`<div class="cab"><h3>🧾 Dietas y otros · ${osEsc(DT.mes)}</h3><button class="cf-btn" onclick="osCerrar()">Cerrar</button></div>${mesSel}`;
+  if(DT.paso===0){
+    const estado = est ? `<div style="margin:6px 0 10px;font-weight:800;color:${est[2]}">${est[0]} ${est[1]}</div>${m.comentario?`<div style="font-size:.74rem;margin-bottom:8px">💬 Tu JE: ${osEsc(m.comentario)}</div>`:''}` : `<div style="font-size:.76rem;color:var(--muted);margin:6px 0 10px">${DT.abierto?`Aún no has enviado lo de ${osEsc(DT.mes)}. Tienes hasta el día ${DT_DIA_LIMITE}. Te iré preguntando cada cosa; al final lo revisa tu JE.`:`Lo de ${osEsc(DT.mes)} se rellenaba del 1 al ${DT_DIA_LIMITE}. Si necesitas algo, habla con tu JE.`}</div>`;
+    // aprobado: ya no se cambia · pasado el día 3: solo se corrige lo rechazado
+    const puede = (!m || m.estado!=='APROBADO') && (DT.abierto || (m && m.estado==='RECHAZADO'));
+    const nota = m && m.estado==='APROBADO' ? 'Ya está aprobado. Si hay que cambiar algo, habla con tu JE.' : (m ? `El plazo acabó el día ${DT_DIA_LIMITE}: ya no se puede cambiar. Si hace falta, habla con tu JE.` : '');
+    osPanel(cab+estado+(m?dtResumenHtml(m.datos):'')+(msg?`<div class="msg" style="margin-top:10px">${msg}</div>`:'')+
+      (puede?`<button class="cf-btn prim" style="width:100%;margin-top:12px" onclick="dtSiNoInicial();DT.paso=1;dtPintar()">${m?(m.estado==='RECHAZADO'?'✏️ Corregir y volver a enviar':'✏️ Cambiar y volver a enviar'):'Empezar'}</button>`:(nota?`<div style="font-size:.72rem;color:var(--muted);margin-top:10px">${nota}</div>`:'')));
+    return;
+  }
+  const pasos=dtPasosVisibles();
+  if(DT.paso>pasos.length){
+    if(DT.d.tDietas==='si') dtDespAplicar(DT.d);
+    osPanel(cab+'<div style="font-size:.8rem;font-weight:800;margin-bottom:8px">Revisa antes de enviar a tu JE:</div>'+dtResumenHtml(DT.d)+
+      `<div style="display:flex;gap:8px;margin-top:14px"><button class="cf-btn" style="flex:1" onclick="DT.paso--;dtPintar()">← Atrás</button><button class="cf-btn prim" style="flex:2" onclick="dtEnviar()">📤 Enviar a mi JE</button></div>`);
+    return;
+  }
+  const [k,preg,tipo]=pasos[DT.paso-1], v=DT.d[k]||'';
+  if(tipo==='desp'){ dtPintarDesp(cab,pasos); return; }
+  const ctrl = tipo==='sino'
+    ? `<div style="display:flex;gap:8px"><button class="cf-btn${v==='si'?' prim':''}" style="flex:1;padding:12px" onclick="DT.d['${k}']='si';DT.paso++;dtPintar()">Sí</button><button class="cf-btn${v==='no'?' prim':''}" style="flex:1;padding:12px" onclick="DT.d['${k}']='no';DT.paso++;dtPintar()">No</button></div>`
+    : `<input id="dtIn" class="cf-input" style="width:100%;box-sizing:border-box;padding:11px;font-size:.95rem" ${tipo==='num'?'type="number" min="0" max="31" inputmode="numeric"':'type="text" maxlength="300"'} value="${osEsc(v)}">
+       <div style="display:flex;gap:8px;margin-top:12px"><button class="cf-btn" style="flex:1" onclick="DT.paso--;dtPintar()">← Atrás</button><button class="cf-btn prim" style="flex:2" onclick="dtSiguiente('${k}','${tipo}')">Siguiente →</button></div>`;
+  osPanel(cab+`<div style="font-size:.66rem;color:var(--muted);margin-bottom:6px">Pregunta ${DT.paso} de ${pasos.length}</div><div style="font-size:.95rem;font-weight:800;margin-bottom:12px">${preg}</div>${ctrl}`+
+    (tipo==='sino'?`<button class="cf-btn" style="width:100%;margin-top:10px" onclick="DT.paso--;dtPintar()">← Atrás</button>`:''));
+  const inp=document.getElementById('dtIn'); if(inp){ inp.focus(); inp.onkeydown=e=>{ if(e.key==='Enter') dtSiguiente(k,tipo); }; }
+}
+function dtSiguiente(k,tipo){
+  const v=(document.getElementById('dtIn')||{}).value||'';
+  if(!v.trim()){ alert('Rellena este dato para seguir.'); return; }
+  if(tipo==='num' && !(Number(v)>0 && Number(v)<=31)){ alert('Pon un número entre 1 y 31.'); return; }
+  DT.d[k]=v.trim(); DT.paso++; dtPintar();
+}
+async function dtEnviar(){
+  const d=DT.d, out={};
+  // lo que se contestó "No" va vacío
+  if(d.tDietas==='si') dtDespAplicar(d);
+  const vacio={tDietas:['dietas','ciudad','fecha','ocupacion','motivos'], tFormacion:['formacion','incorporacion'], tRecom:['recomendacion','nombreRecomendacion'], tAsuntos:['asuntos'], tBaja:['baja']};
+  Object.keys(DT_LBL).forEach(k=>out[k]=d[k]||'');
+  Object.entries(vacio).forEach(([t,ks])=>{ if(d[t]!=='si') ks.forEach(x=>out[x]=''); });
+  osPanel('<div class="cf-vacio">⏳ Enviando…</div>');
+  try{
+    const r=await osLlamar('dietas',{accion:'guardar', mes:DT.mes, datos:out});
+    DT.mio=r.mio; DT.d=Object.assign({}, r.mio.datos); DT.paso=0;
+    renderDietasMias('dietasMain');
+    setTimeout(()=>alert('✅ Enviado a tu JE. Te avisaremos cuando lo revise.'),50);
+    dtPintar('<div style="font-weight:800">✅ Enviado a tu JE.</div>'+(r.aviso?'🔔 Le ha llegado el aviso.':'Tu JE lo verá en la app.'));
+  }catch(e){ DT.paso=dtPasosVisibles().length+1; dtPintar(); alert('No se pudo enviar: '+e.message); }
+}
+// ── Vista del JE: cotejar lo de su equipo
+async function renderDietasEquipo(contId){
+  const el=document.getElementById(contId); if(!el) return;
+  if(CURRENT_USER_TYPE!=='je'){ el.innerHTML=''; return; }
+  const n = DT.eq ? DT.eq.lista.filter(x=>x.estado==='PENDIENTE').length : null;
+  el.innerHTML = `<div class="section-head">Dietas y otros</div>`+dtTarjeta('🧾','Cotejar dietas y otros del equipo', n===null?'Lo que envían los técnicos: apruébalo o recházalo':(n?`<b style="color:#e0913a">${n} pendiente${n>1?'s':''} de revisar</b>`:'Nada pendiente'), 'dtEquipo()');
+  if(n===null && CUMPH_DNI){ try{ DT.eq=await osLlamar('dietas',{accion:'equipo'}); renderDietasEquipo(contId); }catch(e){} }
+}
+async function dtEquipo(mes){
+  osPanel('<div class="cf-vacio">⏳ Cargando lo del equipo…</div>');
+  try{ DT.eq=await osLlamar('dietas',{accion:'equipo', mes:mes||''}); dtPintarEquipo(); renderDietasEquipo('equipoDietas'); }
+  catch(e){ osPanel(`<div class="cf-vacio">❌ ${osEsc(e.message)}</div><button class="cf-btn" style="width:100%" onclick="osCerrar()">Cerrar</button>`); }
+}
+function dtPintarEquipo(msg){
+  const q=DT.eq, orden={PENDIENTE:0, RECHAZADO:1, APROBADO:2, '':3};
+  const lista=[...q.lista].sort((a,b)=>(orden[a.estado]??3)-(orden[b.estado]??3) || String(a.nombre).localeCompare(b.nombre));
+  const sel=`<select class="cf-input" style="width:100%;margin-bottom:10px" onchange="dtEquipo(this.value)">${q.meses.map(x=>`<option${x===q.mes?' selected':''}>${x}</option>`).join('')}</select>`;
+  const fila=t=>{
+    const est=t.estado?DT_EST[t.estado]:null;
+    if(!t.estado) return `<div style="padding:8px 0;border-top:1px solid var(--border);font-size:.76rem"><b>${osEsc(t.nombre)}</b> <span style="color:var(--muted)">· aún no ha enviado</span></div>`;
+    return `<div style="padding:10px 0;border-top:1px solid var(--border)">
+      <div style="font-size:.8rem"><b>${osEsc(t.nombre)}</b> <span style="color:${est[2]};font-weight:800">· ${est[0]} ${t.estado==='RECHAZADO'?'Rechazado':est[1].replace(' de tu JE','')}</span></div>
+      <div style="font-size:.64rem;color:var(--muted);margin:2px 0 6px">Enviado ${osEsc(t.enviado)}${t.revisadoPor?' · revisado por '+osEsc(t.revisadoPor)+' '+osEsc(t.fechaRevision):''}</div>
+      ${dtResumenHtml(t.datos||{})}${t.comentario?`<div style="font-size:.72rem;margin-top:4px">💬 ${osEsc(t.comentario)}</div>`:''}
+      ${t.estado==='PENDIENTE'?`<div style="display:flex;gap:8px;margin-top:8px"><button class="cf-btn" style="flex:1;color:#e05a4a" onclick="dtRevisar('${osEsc(t.mat)}','RECHAZADO')">❌ Rechazar</button><button class="cf-btn prim" style="flex:1" onclick="dtRevisar('${osEsc(t.mat)}','APROBADO')">✅ Aprobar</button></div>`:''}
+      ${t.estado==='APROBADO'?`<button class="cf-btn" style="width:100%;margin-top:8px;font-size:.7rem" onclick="dtRevisar('${osEsc(t.mat)}','RECHAZADO')">Volver a abrir (rechazar con comentario)</button>`:''}
+    </div>`;
+  };
+  osPanel(`<div class="cab"><h3>🧾 Dietas y otros · ${osEquipoTxt(q)}</h3><button class="cf-btn" onclick="osCerrar()">Cerrar</button></div>${sel}${msg?`<div class="msg">${msg}</div>`:''}${lista.map(fila).join('')}`);
+}
+async function dtRevisar(mat, decision){
+  let comentario='';
+  if(decision==='RECHAZADO'){ comentario=prompt('¿Qué tiene que corregir? (le llega al técnico)')||''; if(!comentario.trim()) return; }
+  else if(!confirm('¿Apruebas lo que ha enviado este técnico?')) return;
+  try{
+    const r=await osLlamar('dietas',{accion:'revisar', mes:DT.eq.mes, tecnico:mat, decision, comentario});
+    DT.eq=await osLlamar('dietas',{accion:'equipo', mes:DT.eq.mes});
+    dtPintarEquipo((decision==='APROBADO'?'✅ Aprobado.':'❌ Rechazado; el técnico lo corregirá.')+(r.aviso?' 🔔 Aviso enviado al técnico.':''));
+    renderDietasEquipo('equipoDietas');
+  }catch(e){ alert('No se pudo guardar: '+e.message); }
+}
 
 // ── Ocupaciones
 async function osOcupaciones(){
@@ -9637,12 +9875,12 @@ function codvBuscar(){
                ['🗺️','Ruta',['bannerConfirmacionesSMS','mananaMain']],
                ['🛒','Ventas',['ventasMain','bannerCodVenta']],
                ['⚡','Producción',['prodMain']],
-               ['👤','Perfil',['docsPendientesMain','flotaMain']]],
+               ['👤','Perfil',['dietasMain','docsPendientesMain','flotaMain']]],
     equipoPanel:[['📊','Equipo',['equipoHero','equipoKpis','equipoProd']],
                  ['🕗','Hoy',['equipoCumpHoy','equipoConfirmaciones','equipoWhatsapp']],
                  ['🛒','Ventas',['equipoRankings','equipoPlanPR']],
                  ['👷','Técnicos',['tecList','equipoRMGlobal']],
-                 ['🗂️','Gestión',['equipoPreconteo','equipoDocsContainer','equipoVacacionesEquipoContainer','equipoFlotaJEContainer','equipoVacacionesJEContainer']]],
+                 ['🗂️','Gestión',['equipoDietas','equipoPreconteo','equipoDocsContainer','equipoVacacionesEquipoContainer','equipoFlotaJEContainer','equipoVacacionesJEContainer']]],
     jrPanel:[['🌍','Global',['jrResumen','medalliaCoordContainer']],
              ['🏆','Rankings',['jrRankings']],
              ['👔','Equipos',['jrFormularios','jeList']],
