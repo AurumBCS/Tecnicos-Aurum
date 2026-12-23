@@ -5346,9 +5346,9 @@ function pcCalcular(jeId){
     let resto = Math.abs(total);
     const aFavor = total > 0;
     // Quitar: solo lo que está en el coche, primero lo que le sobra (coche > sistema). Dejar: primero lo que le falta.
-    // Al quitar, primero el DF y luego el bueno, que es el que usan cada día (Gustavo, 24/11/2026). Dejar: solo bueno.
+    // Quitar y dejar: primero el DF y luego el bueno, que es el que usan cada día (Gustavo, 24/11/2026; dejar DF primero desde el 23/12/2026).
     const esDF = l => l.sub!==t.mat;
-    const subs = aFavor ? [esDF, l=>!esDF(l)] : [l=>!esDF(l)];
+    const subs = [esDF, l=>!esDF(l)];
     const porPrecio = (a,b)=>b.precio-a.precio;
     const propias = subs.map(f => lineas.filter(l => f(l) && l.precio>0 && (aFavor ? (l.dif>0 && l.fis>0) : l.dif<0)).sort(porPrecio));
     const usadas = propias.flat();
