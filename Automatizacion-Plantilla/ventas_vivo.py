@@ -65,7 +65,13 @@ def _lineas_venta(ficha):
 # codificada DI1CI3V3), así que el Apps Script quita de la venta, por cada línea del texto, las unidades de la misma
 # cuota (antes las que nombra el texto). Si el texto no dice ninguna cuota: VaP = lo codificado que nombra el texto
 # y, si no nombra nada de lo codificado, toda la ampliación.
-_RE_VAP = re.compile(r"\*\s*VAP\b")
+# No todas las campañas de VaP ponen "*VAP" (Verisure anuló 63 ventas del 27/10 al 21/12 por ser de VaP; 56 se
+# registraron como nuestras): "****MADISON RESIDENCIAL****", "NBA_OUT_MADISON", "***INBOUND RESALES***", "***NBA***",
+# "VAP NATURALES", "VENCIMIENTO FINANCIACION", "CLIENTE ACEPTA...", "REFERENCIAS A CODIFICAR", "LLAMAR AL 68033".
+# Probado el 24/12/2026 con las fichas: reconoce 53 de las 63 y ninguna de 80 ventas normales de técnicos.
+_RE_VAP = re.compile(r"\bVAP\b|\b680\d\d\b|MADISON|\bNBA|INBOUND|RESALES|CLIENTE ACEPTA|REFERENCIAS? A CODIFICAR"
+                     r"|CODIFICAR CON REFERENCIA|PACK CON REFERENCIA|DUDAS CON LA VENTA|VENCIMIENTO FINANCIACI"
+                     r"|MODELO (?:DE )?PAGO|PAGO INICIAL")
 _RE_CUOTA = re.compile(r"(?:((?:AUMENTO|SUBIDA)\s+(?:EN|DE)\s+(?:LA\s+)?CUOTA\s+DE)|INCREMENTO\s+(?:EN|DE)\s+(?:LA\s+)?CUOTA"
                        r"|\bY\s+CUOTA|[,.]\s*CUOTA)\s*(?:DE\s*)?:?\s*(\d+(?:[.,]\d+)?)")
 _RE_UNID = re.compile(r"\b(\d{1,2})\s+UNIDAD")
