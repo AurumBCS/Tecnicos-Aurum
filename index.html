@@ -4024,7 +4024,7 @@ function docEnvAbrir(nMant, fecha, inst){
     <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--s2);border:1px dashed var(--gold3);border-radius:10px;cursor:pointer">
       <img id="docEnvPrev_${k}" alt="" style="width:46px;height:46px;object-fit:cover;border-radius:8px;display:none">
       <span id="docEnvTxt_${k}" style="font-size:.78rem;color:var(--gold2);font-weight:700">📷 Hacer foto o elegirla</span>
-      <input type="file" accept="image/*" capture="environment" style="display:none" onchange="docEnvFoto('${k}',this)">
+      <input type="file" accept="image/*" style="display:none" onchange="docEnvFoto('${k}',this)">
     </label></div>`;
   const ov=document.createElement('div'); ov.id='docEnvModal';
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:9999;display:flex;align-items:flex-end;justify-content:center';
