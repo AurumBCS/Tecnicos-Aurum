@@ -4268,7 +4268,8 @@ function osCerrar(){ const el=document.getElementById('osPan'); if(el) el.remove
 //  JE lo coteja: aprueba o rechaza con comentario. Hoja «Dietas y otros», pestaña del mes. Sin justificantes.
 // ══════════════════════════════════════════════
 const DT = {mes:'', meses:[], mio:null, d:{}, paso:0, eq:null, abierto:false, ya:null, cargado:false};
-const DT_DIA_LIMITE = 3;   // se rellena del 1 al 3 (el Apps Script manda: esto solo decide si se enseña la tarjeta)
+const DT_LIMITE_ESPECIAL = {'2027-01':5};   // enero de 2027: hasta el día 5 por los festivos
+const DT_DIA_LIMITE = DT_LIMITE_ESPECIAL[new Date().toISOString().slice(0,7)] || 3;   // se rellena del 1 al 3 (el Apps Script manda: esto solo decide si se enseña la tarjeta)
 const DT_LBL = {dietas:'Días desplazado', ciudad:'Lugares', fecha:'Desplazamientos',
   formacion:'Días de formación', incorporacion:'Nueva incorporación', recomendacion:'Recomendaciones',
   nombreRecomendacion:'Nombre recomendación', asuntos:'Asuntos propios (días)', baja:'Baja médica (días)'};
